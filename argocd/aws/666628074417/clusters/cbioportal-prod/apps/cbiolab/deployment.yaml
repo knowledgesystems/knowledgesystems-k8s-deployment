@@ -4,10 +4,6 @@ metadata:
   name: cbiolab
   labels:
     app: cbiolab
-  annotations:
-    # The daily clone cron flips clickhouse-mcp-active to the freshly built
-    # librechat buffer; roll alongside cbioagent-clickhouse-mcp.
-    configmap.reloader.stakater.com/reload: "clickhouse-mcp-active"
 spec:
   # 'use cache: remote' falls back to process memory off Vercel, so each replica keeps its own cache
   replicas: 1
@@ -76,34 +72,10 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: SUPABASE_DB_URL
               value: "postgresql://cohort_lab_app:$(CBIOLAB_POSTGRES_PASSWORD)@cbiolab-postgres:5432/cohort_lab?sslmode=disable"
-            # Same ClickHouse, user and buffer as cbioagent-clickhouse-mcp
-            - name: CLICKHOUSE_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: clickhouse-mcp
-                  key: CLICKHOUSE_HOST
-            - name: CLICKHOUSE_PORT
-              valueFrom:
-                secretKeyRef:
-                  name: clickhouse-mcp
-                  key: CLICKHOUSE_PORT
-            - name: CLICKHOUSE_URL
-              value: "https://$(CLICKHOUSE_HOST):$(CLICKHOUSE_PORT)"
-            - name: CLICKHOUSE_USER
-              valueFrom:
-                secretKeyRef:
-                  name: clickhouse-mcp
-                  key: CLICKHOUSE_USER
-            - name: CLICKHOUSE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: clickhouse-mcp
-                  key: CLICKHOUSE_PASSWORD
+            # CLICKHOUSE_URL, CLICKHOUSE_USER and CLICKHOUSE_PASSWORD come from the cbiolab secret.
+            # Match the live MSK portal: eks-msk-green -> cbioportal_msk_green, eks-msk-blue -> cbioportal_msk_blue
             - name: CLICKHOUSE_DB
-              valueFrom:
-                configMapKeyRef:
-                  name: clickhouse-mcp-active
-                  key: CLICKHOUSE_DATABASE
+              value: "cbioportal_msk_green"
             - name: STUDY_ID
               value: "mskimpact"
             - name: APP_BASE_URL
