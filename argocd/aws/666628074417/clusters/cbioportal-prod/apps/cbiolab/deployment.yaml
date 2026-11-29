@@ -78,6 +78,8 @@ spec:
               value: "cbioportal_msk_green"
             - name: STUDY_ID
               value: "mskimpact"
+            - name: STUDY_ALLOW
+              value: "mskimpact,msktarget"
             - name: APP_BASE_URL
               value: "https://cbiolab.cbioportal.aws.mskcc.org"
             - name: NODE_OPTIONS
