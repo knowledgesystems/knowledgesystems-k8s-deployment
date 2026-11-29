@@ -21,7 +21,7 @@ cbioportal-go repo.
 |---|---|
 | `Deployment cbioportal-go` | 2 replicas of `cbioportal/cbioportal-go:latest` on port 8080 (API + frontend from `/app/frontend`), stateless: sessions in the public session service, logins in the public session Redis. Keel rolls it on new `:latest` digests; Reloader rolls it when `cbioportal-go-active` or `clickhouse-go-portal` changes. |
 | `Service cbioportal-go` | ClusterIP, port 80 → 8080. |
-| `Deployment` / `Service cbioportal-go-api` | The public REST API: api.cbioportal.org and www's non-browser API traffic. API-only, stateless, 2 replicas on the same databases. It runs a pinned release (`cbioportal/cbioportal-go:<X.Y.Z>`) on the on-demand `cbio-api` nodes. |
+| `Deployment` / `Service cbioportal-go-api` | The public REST API: api.cbioportal.org and www's non-browser API traffic. API-only, stateless: sessions in the public session service. 2 replicas on the same databases. It runs a pinned release (`cbioportal/cbioportal-go:<X.Y.Z>`) on the on-demand `cbio-api` nodes. |
 | `TraefikService cbioportal-www-mirror-{green,blue}` | Sends a mirrored quarter of www's browser API traffic to `cbioportal-go` as well as to Java, and discards go's answers. |
 | `PodDisruptionBudget cbioportal-go`, `cbioportal-go-api` | Keep one pod serving through node drains. |
 | `Ingress cbioportal-go-ingress` | Traefik + cert-manager TLS (`go-cbioportal-cert`) for go.cbioportal.org, with the `ipblock` and `ratelimit-host` middlewares. |

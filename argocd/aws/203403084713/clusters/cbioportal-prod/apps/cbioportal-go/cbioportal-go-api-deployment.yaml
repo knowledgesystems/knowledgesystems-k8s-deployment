@@ -1,8 +1,9 @@
 # cbioportal-go serving the REST API only: api.cbioportal.org
 # (apps/cbioportal-api/cbioportal-api-ingress.yaml) and www.cbioportal.org's
 # non-browser API traffic, scripts and agents (cbio-www-ingressroute in
-# apps/cbioportal). Stateless (no session file), so it scales out. Same
-# databases as go.cbioportal.org.
+# apps/cbioportal). Sessions live in the public portal's session service, so
+# it scales out and any pod serves any session. Same databases as
+# go.cbioportal.org.
 #
 # It runs a pinned release on the on-demand cbio-api nodes, so it changes
 # only when a new release is set here:
@@ -68,6 +69,20 @@ spec:
             # Tags this deployment's queries in ClickHouse's system.query_log.
             - name: CLICKHOUSE_LOG_COMMENT
               value: cbioportal-go-api
+            # Sessions (shared links, virtual studies, groups, comparisons) in
+            # the public portal's session service, as www's browser route uses.
+            - name: SESSION_SERVICE_URL
+              value: https://session-service.cbioportal.org/api/sessions/public_portal/
+            - name: SESSION_SERVICE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cbioportal-public-green
+                  key: SESSION_SERVICE_USER_NAME
+            - name: SESSION_SERVICE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cbioportal-public-green
+                  key: SESSION_SERVICE_USER_PASSWORD
           envFrom:
             - secretRef:
                 name: clickhouse-go-portal
