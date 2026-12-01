@@ -1,7 +1,7 @@
 # Cell Explorer MCP server, open tier: anonymous, public datasets only
-# (cell-explorer-py packages/mcp). In-cluster only, used by cbiochat beta at
+# (cell-explorer-py packages/mcp). Public at
+# https://mcp.cbioportal.org/cell-explorer/mcp (mcp-ingress.yaml); in-cluster at
 # http://cell-explorer-mcp.cell-explorer.svc:8000/cell-explorer/mcp.
-# MCP_HTTP_PATH is the path a public Ingress on mcp.cbioportal.org would use.
 #
 # All settings are non-secret, so they live here rather than in
 # portal-configuration.
