@@ -64,6 +64,20 @@ Using `ADMIN_API_KEY`, create datasources/datasets via the admin API
 (`POST /api/admin/datasources`, `POST /api/admin/datasets`). Mark public datasets
 `is_public: true` so they serve without datasource credentials.
 
+## MCP server
+
+`mcp-deployment.yaml` runs the Cell Explorer MCP server (`packages/mcp`, image
+`ghcr.io/cbioportal/cell-explorer-mcp`, built by cell-explorer-py's `ci.yml` on `main`):
+anonymous, public datasets only.
+
+- In-cluster only (no Ingress): `http://cell-explorer-mcp.cell-explorer.svc:8000/cell-explorer/mcp`.
+- cbiochat beta uses it (`cell-explorer` entry in `apps/cbioagent-beta/librechat-config.yaml`,
+  host listed in its `mcpSettings.allowedDomains`).
+- Reads the catalog from the `cell-explorer` Service, the data from the public CDN.
+  Settings are plain `env` in the Deployment; nothing secret.
+- Rollout: `kubectl apply -f mcp-deployment.yaml`, wait for `Ready`, then sync the
+  `cell-explorer` Application.
+
 ## Notes
 - Image tag is pinned (not `latest`). To deploy a new version, bump it in **both**
   `deployment.yaml` and `image-prepull.yaml`.
