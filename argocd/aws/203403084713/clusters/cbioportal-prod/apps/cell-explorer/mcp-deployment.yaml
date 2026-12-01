@@ -1,0 +1,86 @@
+# Cell Explorer MCP server, open tier: anonymous, public datasets only
+# (cell-explorer-py packages/mcp). In-cluster only, used by cbiochat beta at
+# http://cell-explorer-mcp.cell-explorer.svc:8000/cell-explorer/mcp.
+# MCP_HTTP_PATH is the path a public Ingress on mcp.cbioportal.org would use.
+#
+# All settings are non-secret, so they live here rather than in
+# portal-configuration.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cell-explorer-mcp
+  namespace: cell-explorer
+  labels:
+    app: cell-explorer-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cell-explorer-mcp
+  template:
+    metadata:
+      labels:
+        app: cell-explorer-mcp
+    spec:
+      nodeSelector:
+        workload: cell-explorer
+      tolerations:
+        - key: "workload"
+          operator: "Equal"
+          value: "cell-explorer"
+          effect: "NoSchedule"
+      containers:
+        - name: cell-explorer-mcp
+          image: ghcr.io/cbioportal/cell-explorer-mcp:sha-2f5e7f0@sha256:06939f52d3f2598338601758346e5ef1d62d73496f46528724294926c98256eb
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            # The image already sets MCP_TRANSPORT=http, MCP_HOST=0.0.0.0, MCP_PORT=8000.
+            - name: MCP_HTTP_PATH
+              value: /cell-explorer/mcp
+            # Catalog from the API over the in-cluster Service (skips the public
+            # ingress). Data is still read from the public CDN URLs it returns.
+            - name: CELL_EXPLORER_API_URL
+              value: http://cell-explorer.cell-explorer.svc:8000/api
+            # Public website, linked from the server instructions and refusals.
+            - name: CELL_EXPLORER_URL
+              value: https://cell-explorer.cbioportal.org
+            # No MCP sessions: every request stands alone, so restarts don't
+            # break connected clients and any replica can answer.
+            - name: FASTMCP_STATELESS_HTTP
+              value: "true"
+          resources:
+            # ~0.5 GB with crc-atlas-core (4.26M cells) open; the cache holds up
+            # to 8 datasets (CELL_EXPLORER_MCP_MAX_DATASETS).
+            requests:
+              cpu: "250m"
+              memory: "1Gi"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+          # The server has no HTTP health route.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cell-explorer-mcp
+  namespace: cell-explorer
+spec:
+  selector:
+    app: cell-explorer-mcp
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+  type: ClusterIP
