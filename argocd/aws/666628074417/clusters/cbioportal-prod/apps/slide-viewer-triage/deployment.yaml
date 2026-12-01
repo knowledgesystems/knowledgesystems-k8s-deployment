@@ -31,7 +31,7 @@ spec:
       labels:
         app: slide-viewer-triage
       annotations:
-        wsi.cbioportal.org/release-id: "beta-wsi-v8-20261030-1"
+        wsi.cbioportal.org/release-id: "beta-wsi-v12-20261201-1"
         # Restart the pod when the ConfigMap-backed CORS allowlist changes.
         # Force a clean beta block cache after source-region tile failures.
         slide-viewer-cache-revision: "2026-08-31-native-overview-cache-recovery"
@@ -80,7 +80,7 @@ spec:
                 - ALL
           # Keep the channel tag for operator familiarity; the digest is the
           # immutable release identity validated by CI.
-          image: cbioportal/cbioportal-tile-server:beta-wsi-20261030-ae936903e9@sha256:fca2e68300a516c495be27dbdefb4a17b6d700120e35ad69df6fbe9d5b04e1f0
+          image: cbioportal/cbioportal-tile-server:beta-wsi-20261201-061b20f2fd@sha256:757bec12580123381b993789f58f4514458b51c49d45eb04ad3988caf9e504f3
           imagePullPolicy: Always
           resources:
             requests:
@@ -111,9 +111,9 @@ spec:
             - name: CORS_ORIGINS
               value: "https://beta.cbioportal.mskcc.org,https://6ae4d971b7b0d681b9e88a16--cbioportalfrontend.netlify.app"
             - name: WSI_RELEASE_ID
-              value: "beta-wsi-v8-20261030-1"
+              value: "beta-wsi-v12-20261201-1"
             - name: IMAGE_GIT_SHA
-              value: "ae936903e954ad51aaf789933c906ee2d41780be"
+              value: "061b20f2fddf3db4910340ff2be219ddbecfb1f1"
             - name: WSI_SERVING_CONTRACT_VERSION
               value: "wsi-serving-v6"
             - name: AWS_ACCESS_KEY_ID
