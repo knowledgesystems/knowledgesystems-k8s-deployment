@@ -66,17 +66,17 @@ Using `ADMIN_API_KEY`, create datasources/datasets via the admin API
 
 ## MCP server
 
-`mcp-deployment.yaml` runs the Cell Explorer MCP server (`packages/mcp`, image
-`ghcr.io/cbioportal/cell-explorer-mcp`, built by cell-explorer-py's `ci.yml` on `main`):
-anonymous, public datasets only.
+`mcp-deployment.yaml` + `mcp-ingress.yaml` run the Cell Explorer MCP server
+(`packages/mcp`, image `ghcr.io/cbioportal/cell-explorer-mcp`, built by cell-explorer-py's
+`ci.yml` on `main`): anonymous, public datasets only.
 
-- In-cluster only (no Ingress): `http://cell-explorer-mcp.cell-explorer.svc:8000/cell-explorer/mcp`.
-- cbiochat beta uses it (`cell-explorer` entry in `apps/cbioagent-beta/librechat-config.yaml`,
-  host listed in its `mcpSettings.allowedDomains`).
+- Public at `https://mcp.cbioportal.org/cell-explorer/mcp`, per-IP rate limit 2/s burst 20
+  plus the shared `ipblock` list. Its own certificate for the shared host.
+- In-cluster at `http://cell-explorer-mcp.cell-explorer.svc:8000/cell-explorer/mcp`.
 - Reads the catalog from the `cell-explorer` Service, the data from the public CDN.
   Settings are plain `env` in the Deployment; nothing secret.
-- Rollout: `kubectl apply -f mcp-deployment.yaml`, wait for `Ready`, then sync the
-  `cell-explorer` Application.
+- Rollout: `kubectl apply -f mcp-deployment.yaml`, wait for `Ready`, then
+  `kubectl apply -f mcp-ingress.yaml`, then sync the `cell-explorer` Application.
 
 ## Notes
 - Image tag is pinned (not `latest`). To deploy a new version, bump it in **both**
