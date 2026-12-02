@@ -9,25 +9,29 @@ cd "$(git rev-parse --show-toplevel)"
 
 allowed="argocd/aws/175678591974/clusters/oncokb-research/apps/oncokb-beta/oncokb_core_beta.yaml"
 production_dir="argocd/aws/084637913395/clusters/oncokb-production"
-# These files name the properties only to forbid them.
+# This file names the properties only to forbid them.
 self_script=".github/scripts/check-oncokb-mcp-guards.sh"
-self_workflow=".github/workflows/check-oncokb-mcp-guards.yml"
 
-pattern='mcp\.(enabled|gateway_secret)'
+pattern='mcp[._](enabled|gateway_secret)'
 status=0
 
-while IFS= read -r file; do
+while IFS= read -r -d '' file; do
   case "$file" in
-    "$allowed"|"$self_script"|"$self_workflow") continue ;;
+    "$allowed"|"$self_script") continue ;;
   esac
-  if matches=$(grep -nE "$pattern" "$file" 2>/dev/null); then
+  if matches=$(grep -niE -e "$pattern" -- "$file" 2>/dev/null); then
     echo "::error file=$file::OncoKB MCP switches are only allowed in $allowed"
     echo "$matches"
     status=1
   fi
-done < <(git ls-files)
+done < <(git ls-files -z)
 
-if matches=$(git grep -nE "$pattern" -- "$production_dir" 2>/dev/null); then
+[ -d "$production_dir" ] || {
+  echo "::error::Expected production directory is missing: $production_dir"
+  exit 1
+}
+
+if matches=$(git grep -niE -e "$pattern" -- "$production_dir"); then
   echo "::error::OncoKB MCP switches must never appear in the production cluster directory"
   echo "$matches"
   status=1

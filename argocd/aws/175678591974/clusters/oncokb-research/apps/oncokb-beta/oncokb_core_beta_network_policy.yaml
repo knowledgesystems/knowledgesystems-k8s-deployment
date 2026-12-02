@@ -17,12 +17,6 @@ spec:
         - podSelector:
             matchLabels:
               job-name: oncokb-regression-test
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: monitoring
-          podSelector:
-            matchLabels:
-              app: datadog
       ports:
         - protocol: TCP
           port: 8888
