@@ -1,0 +1,55 @@
+# Blue-green switches for cbioportal-go-api. When the pod template in
+# cbioportal-go-api-deployment.yaml changes (a new release, or Reloader after
+# the mirror moves the cbioportal-go-active pointer to a new import), Argo
+# Rollouts starts a full new set of pods next to the old one. Once all new
+# pods are ready, it points the cbioportal-go-api Service at them in one
+# step, so every request after that answers from the new import. The old
+# pods finish their requests and stop a minute later.
+#
+# The Service cbioportal-go-api-preview reaches the new pods before the
+# switch. The Rollout runs before the Deployment is applied (sync wave -1),
+# so the Deployment's old pods serve until the Rollout's pods are ready.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: cbioportal-go-api
+  namespace: default
+  labels:
+    run: cbioportal-go-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      run: cbioportal-go-api
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: cbioportal-go-api
+    scaleDown: never
+  strategy:
+    blueGreen:
+      activeService: cbioportal-go-api
+      previewService: cbioportal-go-api-preview
+      autoPromotionEnabled: true
+      scaleDownDelaySeconds: 60
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cbioportal-go-api-preview
+  namespace: default
+  labels:
+    run: cbioportal-go-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    run: cbioportal-go-api
+  ports:
+    - port: 80
+      name: http
+      targetPort: 8080
+  type: ClusterIP
