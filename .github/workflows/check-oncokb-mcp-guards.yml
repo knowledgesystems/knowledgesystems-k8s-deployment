@@ -1,0 +1,22 @@
+name: Check OncoKB MCP guards
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: OncoKB MCP stays beta-only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject MCP switches outside the beta core manifest
+        run: bash .github/scripts/check-oncokb-mcp-guards.sh

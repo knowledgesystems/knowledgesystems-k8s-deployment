@@ -33,6 +33,12 @@ spec:
         - name: oncokb-core-beta
           image: mskcc/oncokb:6.11.1
           imagePullPolicy: Always
+          env:
+            - name: MCP_GATEWAY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oncokb-mcp-gateway-secret
+                  key: secret
           envFrom:
             - secretRef:
                 name: oncokb-core-beta
@@ -71,6 +77,8 @@ spec:
             - "-Dshow_sitemaps=false"
             - "-Dsentry.stacktrace.app.packages=org.mskcc.cbio.oncokb"
             - "-Dsentry.sample.rate=1"
+            - "-Dmcp.enabled=true"
+            - "-Dmcp.gateway_secret=$(MCP_GATEWAY_SECRET)"
             - "-Dlog4j.configuration=file:/config/log4j.properties"
             - "-jar"
             - "/webapp-runner.jar"
