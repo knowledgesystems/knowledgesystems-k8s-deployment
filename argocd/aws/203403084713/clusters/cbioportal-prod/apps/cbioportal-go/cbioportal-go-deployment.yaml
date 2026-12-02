@@ -12,15 +12,12 @@ metadata:
     secret.reloader.stakater.com/reload: "clickhouse-go-portal,cbioportal-public-green"
 # Serves www.cbioportal.org's browsers (apps/cbioportal/cbio-www-ingressroute.yml)
 # and go.cbioportal.org (cbioportal-go-ingress.yaml), with www's settings.
+#
+# This Deployment is only the pod template: the Rollout in
+# cbioportal-go-rollout.yaml runs the pods (blue-green), so it has no
+# replicas of its own. Reloader still watches it.
 spec:
-  # Two replicas, rolled one at a time and spread over nodes: sessions live
-  # in the session service and logins in Redis, so any pod serves any user.
-  replicas: 2
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
+  replicas: 0
   selector:
     matchLabels:
       run: cbioportal-go
@@ -222,10 +219,10 @@ spec:
           labelSelector:
             matchLabels:
               run: cbioportal-go
-          # Count only this rollout's pods: during a rolling update the old
-          # pods would otherwise let both new ones land on one node.
+          # Count only one set of the Rollout's pods: while it switches, the
+          # old pods would otherwise let both new ones land on one node.
           matchLabelKeys:
-            - pod-template-hash
+            - rollouts-pod-template-hash
       # www's frontend config and llms.txt, the ConfigMaps www's Java pool
       # mounts (from portal-configuration).
       volumes:

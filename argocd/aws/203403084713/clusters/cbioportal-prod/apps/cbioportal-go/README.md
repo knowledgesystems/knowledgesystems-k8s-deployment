@@ -14,7 +14,7 @@ cbioportal-go repo.
 
 | Resource | Purpose |
 |---|---|
-| `Deployment cbioportal-go` | www.cbioportal.org's browsers and go.cbioportal.org: 2 replicas of a pinned release (`cbioportal/cbioportal-go:<X.Y.Z>`) on port 8080 (API + frontend), with www's settings. Stateless: sessions in the public session service, logins in the public session Redis. Reloader rolls it when `cbioportal-go-active` or `clickhouse-go-portal` changes. See [www.cbioportal.org's browsers](#wwwcbioportalorgs-browsers). |
+| `Rollout` / `Deployment` / `Service cbioportal-go`, `Service cbioportal-go-preview` | www.cbioportal.org's browsers and go.cbioportal.org: 2 replicas of a pinned release (`cbioportal/cbioportal-go:<X.Y.Z>`) on port 8080 (API + frontend), with www's settings. Stateless: sessions in the public session service, logins in the public session Redis. The Rollout runs the pods and switches them blue-green when `cbioportal-go-active` or `clickhouse-go-portal` changes; the Deployment holds their template. See [www.cbioportal.org's browsers](#wwwcbioportalorgs-browsers). |
 | `Service cbioportal-go` | ClusterIP, port 80 → 8080. |
 | `Rollout` / `Deployment` / `Service cbioportal-go-api`, `Service cbioportal-go-api-preview` | The public REST API: api.cbioportal.org and www's non-browser API traffic. API-only, stateless: sessions in the public session service. 2 replicas on the same databases. It runs a pinned release (`cbioportal/cbioportal-go:<X.Y.Z>`) on the on-demand `cbio-api` nodes. The Rollout runs the pods and switches them blue-green; the Deployment holds their template. See [Blue-green switches](#blue-green-switches). |
 | `TraefikService cbioportal-www-mirror-{green,blue}` | No longer used by any route: they mirrored a quarter of www's browser API traffic from Java to `cbioportal-go`. To be deleted. |
@@ -68,9 +68,9 @@ kubectl -n default patch configmap cbioportal-go-active --type=merge -p \
 ```
 
 Reloader sees the ConfigMap change and moves `cbioportal-go`, `cbioportal-go-api` and
-`cbioportal-java-reference` to the new databases. `cbioportal-go-api` switches all its
-pods at once ([Blue-green switches](#blue-green-switches)); the others replace one pod at a
-time, so the site stays up.
+`cbioportal-java-reference` to the new databases. `cbioportal-go` and `cbioportal-go-api`
+switch all their pods at once ([Blue-green switches](#blue-green-switches));
+`cbioportal-java-reference` replaces its one pod.
 
 The ConfigMap in git is only the initial seed. The Argo Application lists the three keys
 under `ignoreDifferences` with `RespectIgnoreDifferences=true` + `ServerSideApply=true`,
@@ -152,22 +152,22 @@ works on www only.
 
 ## Blue-green switches
 
-`cbioportal-go-api` switches to a new import or release in one step, like the
-import pipeline's color swap:
+`cbioportal-go` and `cbioportal-go-api` each switch to a new import or release in
+one step, like the import pipeline's color swap:
 
 1. The mirror moves the pointer, or a pull request sets a new release.
    Reloader or Argo CD updates the pod template in the Deployment.
 2. Argo Rollouts starts a full new set of pods next to the old one.
-   `cbioportal-go-api-preview` reaches them.
-3. When all new pods are ready, Rollouts points `cbioportal-go-api` at them.
+   `<name>-preview` reaches them.
+3. When all new pods are ready, Rollouts points the Service at them.
    Every request from then on answers from the new import.
 4. The old pods finish their requests and stop a minute later.
 
 Without this, pods would be replaced one at a time, and for about a minute a
 page could get answers from both imports. To see a switch:
-`kubectl argo rollouts get rollout cbioportal-go-api` (with the
+`kubectl argo rollouts get rollout cbioportal-go` (with the
 [kubectl plugin](https://argo-rollouts.readthedocs.io/en/stable/installation/#kubectl-plugin-installation)),
-or `kubectl get rollout cbioportal-go-api`.
+or `kubectl get rollout cbioportal-go cbioportal-go-api`.
 
 ## The Java reference
 
