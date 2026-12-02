@@ -22,8 +22,8 @@ spec:
     - kind: Rule
       match: Host(`beta.curation.oncokb.org`)
       services:
-        - name: oncokb-curation-beta
-          port: 9090
+        - name: oncokb-curation-v2-beta
+          port: 8080
     - kind: Rule
       match: Host(`beta.report.oncokb.org`)
       services:

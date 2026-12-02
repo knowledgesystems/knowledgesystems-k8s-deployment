@@ -1,0 +1,146 @@
+# OncoKB curation platform v2 (Go backend serving the legacy React frontend), beta instance.
+# Source: https://github.com/oncokb/oncokb-curation-platform (image built by
+# .github/workflows/deprecated-docker-release.yml). Served at https://beta.curation.oncokb.org, replacing
+# the Java beta in oncokb_curation_beta.yaml.
+#
+# Before the first sync, create:
+#   - In the `oncokb-curation` realm on keycloak.oncokb.org:
+#       * Confidential client `oncokb-curation-v2-beta` with client roles ROLE_USER, ROLE_CURATOR and
+#         ROLE_DEV, assigned to the users who should have access. Valid redirect URI
+#         https://beta.curation.oncokb.org/auth/callback, valid post logout redirect URI
+#         https://beta.curation.oncokb.org/. Turn "Full scope allowed" off: the app rejects
+#         access tokens whose resource_access contains any other client (such as `account`).
+#       * Confidential client `oncokb-curation-v2-beta-admin` with only service accounts enabled
+#         and the realm-management `view-users` role on its service account.
+#   - The client secrets in the `oncokb-curation-v2-beta` secret (portal-configuration repo,
+#     secrets/oncokb/oncokb-curation-v2-beta.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    run: oncokb-curation-v2-beta
+    tags.datadoghq.com/env: eks-beta-oncokb
+    tags.datadoghq.com/service: oncokb-curation-v2
+  name: oncokb-curation-v2-beta
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      run: oncokb-curation-v2-beta
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        run: oncokb-curation-v2-beta
+        tags.datadoghq.com/env: eks-beta-oncokb
+        tags.datadoghq.com/service: oncokb-curation-v2
+    spec:
+      containers:
+        - name: oncokb-curation-v2-beta
+          image: mskcc/oncokb-curation-v2:0.1.0
+          imagePullPolicy: Always
+          env:
+            - name: PROFILE
+              value: prod
+            # Auth redirects are built from this, so it must be the public URL.
+            - name: BASE_URL
+              value: https://beta.curation.oncokb.org
+            - name: MYSQL_PORT
+              value: "3306"
+            # Shares the database (and login) with the old beta, oncokb_curation_beta.yaml. This app
+            # runs no migrations, so it does not change the schema.
+            - name: MYSQL_DATABASE
+              value: oncokb_curation_beta
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: oncokb-db-public-rds-oncokb-transcript
+                  key: DB_USERNAME
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: oncokb-db-public-rds-oncokb-transcript
+                  key: DB_PASSWORD
+            - name: KEYCLOAK_URL
+              value: https://keycloak.oncokb.org
+            - name: KEYCLOAK_REALM
+              value: oncokb-curation
+            - name: KEYCLOAK_CLIENT_ID
+              value: oncokb-curation-v2-beta
+            - name: KEYCLOAK_SERVICE_ACCOUNT_CLIENT_ID
+              value: oncokb-curation-v2-beta-admin
+            - name: DATA_RELASE_SERVER_URL
+              value: http://oncokb-data-release-beta:8085
+            - name: LEGACY_FRONTEND_ENABLED
+              value: "true"
+            - name: LEGACY_FRONTEND_CONFIG_FILE
+              value: /app/config/frontend-config.json
+          envFrom:
+            # MYSQL_HOST, SESSION_AUTH_KEY, SESSION_ENC_KEY, KEYCLOAK_CLIENT_SECRET and
+            # KEYCLOAK_SERVICE_ACCOUNT_CLIENT_SECRET.
+            - secretRef:
+                name: oncokb-curation-v2-beta
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 5
+            timeoutSeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
+          ports:
+            - name: http
+              containerPort: 8080
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+            # The app expects exactly one .json file in this directory.
+            - mountPath: /app/web/deprecated/firebase-service-account/oncokb-firebase-credentials.json
+              subPath: oncokb-firebase-credentials.json
+              name: firebase-credentials
+              readOnly: true
+            - mountPath: /app/config
+              name: frontend-config
+              readOnly: true
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: beta
+          effect: NoSchedule
+      nodeSelector:
+        workload: beta
+      volumes:
+        - name: firebase-credentials
+          secret:
+            secretName: oncokb-firebase-dev-credentials
+        # Firebase web config, injected into the page as window.serverConfig.frontend.
+        - name: frontend-config
+          secret:
+            secretName: oncokb-curation-v2-beta-frontend
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oncokb-curation-v2-beta
+spec:
+  ports:
+    - port: 8080
+      name: http
+      targetPort: 8080
+  selector:
+    run: oncokb-curation-v2-beta
+  type: ClusterIP
