@@ -31,7 +31,7 @@ spec:
           effect: "NoSchedule"
       containers:
         - name: cell-explorer-mcp
-          image: ghcr.io/cbioportal/cell-explorer-mcp:sha-2f5e7f0@sha256:06939f52d3f2598338601758346e5ef1d62d73496f46528724294926c98256eb
+          image: ghcr.io/cbioportal/cell-explorer-mcp:sha-c43f575@sha256:68d7385b25ce3d2b4360d5129ca1444fcaee00115c7938ef98ec248402982b48
           ports:
             - containerPort: 8000
               name: http
