@@ -24,6 +24,7 @@ variable "bucket_prefix" {
   type        = string
   description = "The name prefix used for creating a globally unique bucket name."
   nullable    = false
+  default     = "msk-scope-portal-bucket"
 
   validation {
     condition     = length(var.bucket_prefix) <= 36 && can(regex("^[a-z0-9][a-z0-9.-]+", var.bucket_prefix)) && !can(regex("\\.\\.", var.bucket_prefix))
@@ -42,18 +43,23 @@ variable "org_readers" {
   type = list(object({
     arn = string,
   }))
-  description = "Principals within the MSKCC AWS Organization who have read permissions on the bucket."
+  description = "Additional principals within the MSKCC AWS Organization who have read permissions on the bucket. The engineer roles are always included (see main.tf)."
   default     = []
   nullable    = false
 }
 
-
 variable "org_writers" {
   type        = list(string)
-  description = "Principals within the MSKCC AWS Organization who have write permissions on the bucket."
+  description = "Additional principals within the MSKCC AWS Organization who have write permissions on the bucket. The engineer roles are always included (see main.tf)."
   default     = []
   nullable    = false
+}
 
+variable "akamai_user_arns" {
+  type        = list(string)
+  description = "IAM users Akamai uses to read the bucket. Overrides the module default, which also lists arn:aws:iam::202144548227:user/AkamaiUser; that user no longer exists and AWS rejects policies naming it."
+  default     = ["arn:aws:iam::797213376769:user/AkamaiUser"]
+  nullable    = false
 }
 
 variable "external_writers" {
