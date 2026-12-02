@@ -1,0 +1,126 @@
+# Validates every study on cBioPortal/datahub's master branch once a week
+# with cbioportal-go's study validator (`cbioportal-ops hub validate-all`)
+# and reports a "Weekly study validation" Check Run on master's newest
+# commit: it fails when a study has errors and lists them. The inputs are
+# those of datahub's own pull request check: the study's files and
+# .circleci/portalinfo.
+#
+# datahub's large files (Git LFS, about 130 GB) are kept on the
+# datahub-weekly-validation volume, so each run downloads only the files that
+# changed since the last one. The first run downloads all of them (about an
+# hour). The text and HTML reports of the last four runs stay on the volume
+# too, under /data/reports/<date>/.
+#
+# Run it now: kubectl -n default create job --from=cronjob/datahub-weekly-validation datahub-weekly-validation-manual
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: datahub-weekly-validation
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: cbioportal-hub
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # gp3, created in the zone of the first node that mounts it.
+  storageClassName: ebs-sc
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: datahub-weekly-validation
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: cbioportal-hub
+spec:
+  # Sundays at 04:00 UTC.
+  schedule: "0 4 * * 0"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      # Studies with errors don't fail the job (the Check Run carries them).
+      # A failed job could not run at all; next week's tries again.
+      backoffLimit: 0
+      activeDeadlineSeconds: 21600
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          annotations:
+            # Karpenter does not move a running validation to consolidate
+            # nodes.
+            karpenter.sh/do-not-disrupt: "true"
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+          containers:
+            - name: validate
+              image: cbioportal/cbioportal-go:latest
+              imagePullPolicy: Always
+              command: ["/usr/local/bin/cbioportal-ops", "hub", "validate-all"]
+              env:
+                - name: WORKDIR
+                  value: /data
+                - name: HOME
+                  value: /data
+                - name: VALIDATE_CONCURRENCY
+                  value: "2"
+                - name: GOMEMLIMIT
+                  value: 1500MiB
+                - name: LOG_URL
+                  value: https://argocd.cbioportal.org/applications/cbioportal-hub
+                # The GitHub App that posts the Check Run, as for the
+                # datahub pull request previews. Without the Secret the job
+                # validates and posts nothing.
+                - name: GH_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: hub-preview-bot
+                      key: client-id
+                      optional: true
+                - name: GH_INSTALLATION_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: hub-preview-bot
+                      key: installation-id
+                      optional: true
+                - name: GH_APP_KEY
+                  value: /etc/gh-app/key.pem
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 1Gi
+                limits:
+                  cpu: "2"
+                  memory: 2Gi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: gh-app-key
+                  mountPath: /etc/gh-app
+                  readOnly: true
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: datahub-weekly-validation
+            - name: gh-app-key
+              secret:
+                secretName: hub-preview-bot
+                optional: true
+                items:
+                  - key: private-key
+                    path: key.pem
+          # Karpenter's on-demand pool, as for the master sync. The volume
+          # stays in one zone, and Karpenter starts a node in that zone when
+          # none is there. The cbio-dev node group is spot and spread over
+          # zones, so there a run could wait for a node in the volume's zone.
+          nodeSelector:
+            workload-class: x86-general
