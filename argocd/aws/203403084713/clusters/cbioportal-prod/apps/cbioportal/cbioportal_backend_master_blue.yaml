@@ -205,7 +205,7 @@ spec:
           envFrom:
             - secretRef:
                 name: cbioportal-public-blue
-          image: cbioportal/cbioportal@sha256:c14b2255888648e1359cec261844b62b0049b408b22943ffacd2eddb0a75fe2d
+          image: cbioportal/cbioportal@sha256:34fe5037861682bf05d6db5accd2b8a931976d6617894afd96e4b3b7fc4cd686
           imagePullPolicy: Always
           livenessProbe:
             failureThreshold: 5
