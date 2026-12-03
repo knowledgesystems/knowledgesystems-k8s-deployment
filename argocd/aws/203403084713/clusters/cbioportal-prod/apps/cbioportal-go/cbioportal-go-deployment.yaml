@@ -42,7 +42,7 @@ spec:
         - name: cbioportal-go
           # A release, as for api.cbioportal.org: a new release reaches www
           # only by changing this tag.
-          image: cbioportal/cbioportal-go:0.3.2
+          image: cbioportal/cbioportal-go:0.4.0
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/cbioportal-api"]
           # www.cbioportal.org's portal settings (generated from its
