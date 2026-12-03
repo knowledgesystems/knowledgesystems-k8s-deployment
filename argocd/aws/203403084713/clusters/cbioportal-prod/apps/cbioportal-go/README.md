@@ -21,7 +21,7 @@ cbioportal-go repo.
 | `PodDisruptionBudget cbioportal-go`, `cbioportal-go-api` | Keep one pod serving through node drains. |
 | `Ingress cbioportal-go-ingress`, `Middleware go-noindex` | Traefik + cert-manager TLS (`go-cbioportal-cert`) for go.cbioportal.org, with the `ipblock` and `ratelimit-host` middlewares, and an `X-Robots-Tag: noindex` header so search engines index www only. |
 | `Deployment` / `Service cbioportal-java-reference`, `IngressRoute`, `Middleware java-reference-auth`, `Certificate java-cbio-cert` | Java cBioPortal on go's copy of production, at java.cbioportal.org behind a password: the reference nightly parity compares go with. See [The Java reference](#the-java-reference). |
-| `ConfigMap cbioportal-go-active` | Blue/green pointer: `CBIOPORTAL_DB`, `CBIOPORTAL_RAW_DB`, `CBIOPORTAL_REF_DB`. |
+| `ConfigMap cbioportal-go-active` | Blue/green pointer: `CBIOPORTAL_DB`, `CBIOPORTAL_RAW_DB`, `CBIOPORTAL_REF_DB`, and `SOURCE_SNAPSHOT`, the production import go serves (see [Blue/green pointer](#bluegreen-pointer)). |
 | `CronJob cbioportal-go-mirror` | After each production switch (Reloader, on a change to `cbioportal-db-status`) and hourly: when production serves a new import (and none is running), clones it into the inactive color, builds the Go portal's tables, then flips the pointer; otherwise leaves the pointer as is. |
 | `ServiceAccount/Role/RoleBinding cbioportal-go-mirror-job*` | Lets the CronJob `get`/`patch` only `cbioportal-go-active`. |
 | `Application cbioportal-go` (`apps/argocd/`) | Auto-sync (prune + selfHeal) of this directory. |
@@ -67,12 +67,19 @@ kubectl -n default patch configmap cbioportal-go-active --type=merge -p \
   '{"data":{"CBIOPORTAL_DB":"dev_cbioportal_public_go_green","CBIOPORTAL_RAW_DB":"dev_cbioportal_public_go_green_raw","CBIOPORTAL_REF_DB":"dev_cbioportal_public_go_green_ref"}}'
 ```
 
+The mirror also writes `SOURCE_SNAPSHOT`, which names the production import the served
+databases hold, such as `green 2026-11-24 08:32:30`. Its first word is the production
+color. Production's import pipeline (`verify-management-state.sh` in cmo-pipelines)
+reads it before an import and stops when go does not serve the production color, which
+means the mirror has not followed the last color swap yet, or failed. After switching by hand,
+set `SOURCE_SNAPSHOT` to match, or let the next mirror run set it.
+
 Reloader sees the ConfigMap change and moves `cbioportal-go`, `cbioportal-go-api` and
 `cbioportal-java-reference` to the new databases. `cbioportal-go` and `cbioportal-go-api`
 switch all their pods at once ([Blue-green switches](#blue-green-switches));
 `cbioportal-java-reference` replaces its one pod.
 
-The ConfigMap in git is only the initial seed. The Argo Application lists the three keys
+The ConfigMap in git is only the initial seed. The Argo Application lists the four keys
 under `ignoreDifferences` with `RespectIgnoreDifferences=true` + `ServerSideApply=true`,
 so syncs and selfHeal keep the patched values; editing the seed in git has no effect on
 a live cluster.
