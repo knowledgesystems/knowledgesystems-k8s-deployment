@@ -240,10 +240,12 @@ stays on its current import until someone acts. What to do:
   a newer one, and the gate checks it again. So act once the cause is
   fixed, or once production has a newer import.
 - **The new release is bad.** Revert the release's pull request in this
-  repository. The template then matches the current pods again and the
-  Rollout returns to `Healthy`. Until then the Rollout keeps the bad
-  release as its target, so every new import would be checked with it and
-  fail too. An `abort` alone does not change that.
+  repository. If nothing else changed, the template then matches the
+  current pods again and the Rollout returns to `Healthy` at once. If the
+  mirror moved the pointer meanwhile, the gate checks the old release on
+  the new import, and users move when it passes. Until the revert, the
+  Rollout keeps the bad release as its target, so every new import would
+  be checked with it and fail too. An `abort` alone does not change that.
 - **To stop a gate that is running** (for example, to let a fix through
   sooner): `kubectl argo rollouts abort cbioportal-go`. Users stay on the
   current pods.
