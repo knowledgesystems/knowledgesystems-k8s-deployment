@@ -232,11 +232,12 @@ stays on its current import until someone acts. What to do:
   `promote --full` while the gate runs).
 - **The new import is bad.** Point `cbioportal-go-active` back at the
   color users are on, with the command in
-  [Blue/green pointer](#bluegreen-pointer). That is the other color than
-  the one the pointer names now: the mirror moved the pointer, and it does
-  not move it again until users follow. The template then matches the
-  current pods again, so the Rollout returns to `Healthy` at once, without
-  a gate. The next mirror run switches to the same import again, or builds
+  [Blue/green pointer](#bluegreen-pointer), and set `SOURCE_SNAPSHOT` back
+  to that color's import too (its value before the switch, also in the
+  mirror Job's log). That is the other color than the one the pointer
+  names now: the mirror moved the pointer, and it does not move it again
+  until users follow. The template then matches the current pods again,
+  so the Rollout returns to `Healthy` at once, without a gate. The next mirror run switches to the same import again, or builds
   a newer one, and the gate checks it again. So act once the cause is
   fixed, or once production has a newer import.
 - **The new release is bad.** Revert the release's pull request in this
@@ -254,7 +255,9 @@ Use `cbioportal-go-api` in these commands for the API's Rollout. Each
 Rollout has its own gate: when only one fails, www's browsers and its API
 serve different imports until it is resolved. The Java reference follows
 the pointer without a gate, so nightly parity can show data differences
-while a gate failure is unresolved.
+while a gate failure is unresolved. While the mirror
+waits, it leaves `SOURCE_SNAPSHOT` as it is, so the pods do not restart:
+it then names the import the pointer names, not the one users are on.
 
 ## The Java reference
 
