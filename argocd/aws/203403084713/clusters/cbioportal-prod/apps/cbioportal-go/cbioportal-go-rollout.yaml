@@ -3,8 +3,10 @@
 # README). Two pods spread over nodes: sessions live in the session service
 # and logins in Redis, so any pod serves any user. When the pod template in
 # cbioportal-go-deployment.yaml changes, a full new set of pods starts; once
-# all are ready, the cbioportal-go Service points at them in one step, and
-# the old pods stop a minute later.
+# all are ready and pass the gate (cbioportal-go-gate.yaml, here with the
+# frontend's e2e suite), the cbioportal-go Service points at them in one
+# step, and the old pods stop a minute later. When the gate fails, users
+# stay on the old pods and the new ones stop.
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
@@ -17,6 +19,9 @@ metadata:
 spec:
   replicas: 2
   revisionHistoryLimit: 3
+  # Longer than the gate may take, so a switch waiting on it is not marked
+  # as stuck.
+  progressDeadlineSeconds: 7200
   selector:
     matchLabels:
       run: cbioportal-go
@@ -31,6 +36,16 @@ spec:
       previewService: cbioportal-go-preview
       autoPromotionEnabled: true
       scaleDownDelaySeconds: 60
+      prePromotionAnalysis:
+        templates:
+          - templateName: cbioportal-go-gate
+        args:
+          - name: preview-url
+            value: http://cbioportal-go-preview.default.svc
+          - name: active-url
+            value: http://cbioportal-go.default.svc
+          - name: e2e
+            value: "true"
 ---
 apiVersion: v1
 kind: Service

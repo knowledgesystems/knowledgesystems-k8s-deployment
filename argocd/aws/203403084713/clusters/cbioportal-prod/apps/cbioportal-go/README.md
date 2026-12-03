@@ -22,8 +22,9 @@ cbioportal-go repo.
 | `Ingress cbioportal-go-ingress`, `Middleware go-noindex` | Traefik + cert-manager TLS (`go-cbioportal-cert`) for go.cbioportal.org, with the `ipblock` and `ratelimit-host` middlewares, and an `X-Robots-Tag: noindex` header so search engines index www only. |
 | `Deployment` / `Service cbioportal-java-reference`, `IngressRoute`, `Middleware java-reference-auth`, `Certificate java-cbio-cert` | Java cBioPortal on go's copy of production, at java.cbioportal.org behind a password: the reference nightly parity compares go with. See [The Java reference](#the-java-reference). |
 | `ConfigMap cbioportal-go-active` | Blue/green pointer: `CBIOPORTAL_DB`, `CBIOPORTAL_RAW_DB`, `CBIOPORTAL_REF_DB`, and `SOURCE_SNAPSHOT`, the production import go serves (see [Blue/green pointer](#bluegreen-pointer)). |
-| `CronJob cbioportal-go-mirror` | After each production switch (Reloader, on a change to `cbioportal-db-status`) and hourly: when production serves a new import (and none is running), clones it into the inactive color, builds the Go portal's tables, then flips the pointer; otherwise leaves the pointer as is. |
-| `ServiceAccount/Role/RoleBinding cbioportal-go-mirror-job*` | Lets the CronJob `get`/`patch` only `cbioportal-go-active`. |
+| `AnalysisTemplate cbioportal-go-gate` | The gate: checks a Rollout's new pods before users move to them. See [The gate](#the-gate). |
+| `CronJob cbioportal-go-mirror` | After each production switch (Reloader, on a change to `cbioportal-db-status`) and hourly: when production serves a new import (and none is running), clones it into the inactive color, builds the Go portal's tables, then flips the pointer; otherwise leaves the pointer as is. It waits while a Rollout has not moved its users to the pointer's databases. |
+| `ServiceAccount/Role/RoleBinding cbioportal-go-mirror-job*` | Lets the CronJob `get`/`patch` only `cbioportal-go-active`, and read the two Rollouts, their Deployments and ReplicaSets. |
 | `Application cbioportal-go` (`apps/argocd/`) | Auto-sync (prune + selfHeal) of this directory. |
 
 `cbioportal-go-api` and `cbioportal-go` serve www, so they run on the
@@ -56,6 +57,9 @@ and Reloader then starts a Job from the CronJob's template.
   inactive color from production's live database. When the build succeeds, it switches
   the pointer to that color. A failed build leaves the pointer on the previous color,
   and the next run tries again.
+- **While a Rollout has not moved its users to the pointer's databases** it does
+  nothing. This is the case while the gate checks new pods, and after the gate
+  failed. See [The gate](#the-gate).
 - **Otherwise** it does nothing.
 
 go's databases therefore follow each production import within minutes (a rebuild takes
@@ -76,7 +80,8 @@ set `SOURCE_SNAPSHOT` to match, or let the next mirror run set it.
 
 Reloader sees the ConfigMap change and moves `cbioportal-go`, `cbioportal-go-api` and
 `cbioportal-java-reference` to the new databases. `cbioportal-go` and `cbioportal-go-api`
-switch all their pods at once ([Blue-green switches](#blue-green-switches));
+switch all their pods at once, after the gate passes
+([Blue-green switches](#blue-green-switches));
 `cbioportal-java-reference` replaces its one pod.
 
 The ConfigMap in git is only the initial seed. The Argo Application lists the four keys
@@ -131,9 +136,12 @@ see [Releases](#releases).
 
 `cbioportal-go`, `cbioportal-go-api` and the mirror CronJob run the same
 release (`cbioportal/cbioportal-go:<X.Y.Z>`), so the databases the mirror
-builds are the ones both deployments read. To upgrade, set the new tag in all
-three files in one pull request. Releases are listed at
-<https://github.com/cBioPortal/cbioportal-go/releases>.
+builds are the ones both deployments read. The gate
+(`cbioportal-go-gate.yaml`) runs the same release's checks
+(`cbioportal/cbioportal-go-e2e:<X.Y.Z>`). To upgrade, set the new tag in all
+four files in one pull request. Releases are listed at
+<https://github.com/cBioPortal/cbioportal-go/releases>. If the new release
+fails the gate, users stay on the old one: see [The gate](#the-gate).
 
 ## www.cbioportal.org's browsers
 
@@ -166,15 +174,90 @@ one step, like the import pipeline's color swap:
    Reloader or Argo CD updates the pod template in the Deployment.
 2. Argo Rollouts starts a full new set of pods next to the old one.
    `<name>-preview` reaches them.
-3. When all new pods are ready, Rollouts points the Service at them.
+3. When all new pods are ready, the gate checks them ([The gate](#the-gate)).
+   Users stay on the old pods meanwhile.
+4. When the gate passes, Rollouts points the Service at the new pods.
    Every request from then on answers from the new import.
-4. The old pods finish their requests and stop a minute later.
+   When it fails, users stay on the old pods and the new ones stop.
+5. The old pods finish their requests and stop a minute later.
 
 Without this, pods would be replaced one at a time, and for about a minute a
 page could get answers from both imports. To see a switch:
 `kubectl argo rollouts get rollout cbioportal-go` (with the
 [kubectl plugin](https://argo-rollouts.readthedocs.io/en/stable/installation/#kubectl-plugin-installation)),
 or `kubectl get rollout cbioportal-go cbioportal-go-api`.
+
+## The gate
+
+Users are never moved to a new import or a new release that fails our
+tests. Before a Rollout moves users to its new pods, it runs a Job that
+checks them: the gate (`cbioportal-go-gate.yaml`, an Argo Rollouts
+`prePromotionAnalysis`). The Job runs on the `cbio-dev` nodes and reaches
+the new pods through `<name>-preview` and the current ones through
+`<name>`, inside the cluster.
+
+**What it checks**, in order, stopping at the first failure. The cbioportal-go
+repo's `docs/deployment.md` ("The gate") has the details.
+
+| Check | Runs for | Takes | Fails when |
+|---|---|---|---|
+| go's contract tests that hold on any data | both Rollouts | under a minute | a test fails on the new pods |
+| key API answers (study list, study view counts, clinical bins, mutations, molecular data, …) of the new and the current pods compared | both Rollouts | 1 to 2 minutes | a new pod's answer is worse: an error, an empty list, or a list with over 10% fewer items. Other differences are expected after a new import and are only listed. |
+| the frontend's remote e2e suite (Playwright), at the frontend commit the new pods serve | `cbioportal-go` only | about 30 to 40 minutes (an estimate from frontend CI's test times; 60 at most) | a test fails on the new pods, again when its spec file runs once more, but passes on the current pods |
+
+So `cbioportal-go-api` switches a few minutes after its new pods are ready,
+and `cbioportal-go` about half an hour later. The Job stops after 110 minutes at most,
+and then counts as failed.
+
+**When the gate fails**, the Rollout stops (its status is `Degraded`, with
+a message that starts with `RolloutAborted`). Users stay on the current
+pods, and the new pods stop. The Job's log says why:
+
+```bash
+kubectl argo rollouts get rollout cbioportal-go   # lists the AnalysisRun and its Job
+kubectl logs job/<that Job's name>                # the gate's log: which check failed, and why
+```
+
+While a Rollout has not moved its users to the databases the pointer
+names, the mirror builds nothing. Otherwise it would rebuild the copy users
+are on, because the pointer already calls that copy inactive. go then
+stays on its current import until someone acts. What to do:
+
+- **The failure was a passing problem** (a flaky test, an outside service
+  that was down). Run the gate again:
+  `kubectl argo rollouts retry rollout cbioportal-go`.
+- **The failure is wrong, and the new pods are fine.** Let them through
+  without the gate: `kubectl argo rollouts promote --full cbioportal-go`
+  (if the Rollout stays aborted, run `retry` first and then
+  `promote --full` while the gate runs).
+- **The new import is bad.** Point `cbioportal-go-active` back at the
+  color users are on, with the command in
+  [Blue/green pointer](#bluegreen-pointer), and set `SOURCE_SNAPSHOT` back
+  to that color's import too (its value before the switch, also in the
+  mirror Job's log). That is the other color than the one the pointer
+  names now: the mirror moved the pointer, and it does not move it again
+  until users follow. The template then matches the current pods again,
+  so the Rollout returns to `Healthy` at once, without a gate. The next mirror run switches to the same import again, or builds
+  a newer one, and the gate checks it again. So act once the cause is
+  fixed, or once production has a newer import.
+- **The new release is bad.** Revert the release's pull request in this
+  repository. If nothing else changed, the template then matches the
+  current pods again and the Rollout returns to `Healthy` at once. If the
+  mirror moved the pointer meanwhile, the gate checks the old release on
+  the new import, and users move when it passes. Until the revert, the
+  Rollout keeps the bad release as its target, so every new import would
+  be checked with it and fail too. An `abort` alone does not change that.
+- **To stop a gate that is running** (for example, to let a fix through
+  sooner): `kubectl argo rollouts abort cbioportal-go`. Users stay on the
+  current pods.
+
+Use `cbioportal-go-api` in these commands for the API's Rollout. Each
+Rollout has its own gate: when only one fails, www's browsers and its API
+serve different imports until it is resolved. The Java reference follows
+the pointer without a gate, so nightly parity can show data differences
+while a gate failure is unresolved. While the mirror
+waits, it leaves `SOURCE_SNAPSHOT` as it is, so the pods do not restart:
+it then names the import the pointer names, not the one users are on.
 
 ## The Java reference
 
