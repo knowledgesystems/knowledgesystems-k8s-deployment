@@ -6,7 +6,7 @@ metadata:
     run: cbioportal-backend-public-beta-offline
   name: cbioportal-backend-public-beta-offline
 spec:
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       run: cbioportal-backend-public-beta-offline
