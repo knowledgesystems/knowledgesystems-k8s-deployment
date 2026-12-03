@@ -10,6 +10,12 @@
 # color, builds the portal database from them with
 # `cbioportal-import transform --from-prod`, and writes the new pointer values
 # to /work/state.env, with SOURCE_SNAPSHOT, the production import they hold.
+#
+# It builds only when cbioportal-go and cbioportal-go-api serve users from
+# pods started with the pointer's current values (ROLLOUTS below). While a
+# Rollout checks new pods (cbioportal-go-gate.yaml), or after their check
+# failed, users are still on the color the pointer calls inactive, so the
+# run leaves everything as it is. See the README, "The gate".
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -27,6 +33,18 @@ rules:
     resources: ["configmaps"]
     resourceNames: ["cbioportal-go-active"]
     verbs: ["get", "patch"]
+  # Read only: which pod template each Rollout serves users from.
+  - apiGroups: ["argoproj.io"]
+    resources: ["rollouts"]
+    resourceNames: ["cbioportal-go", "cbioportal-go-api"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["cbioportal-go", "cbioportal-go-api"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -126,6 +144,11 @@ spec:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.labels['batch.kubernetes.io/job-name']
+                # The Rollouts that serve the pointer's databases: a run
+                # builds only when users of both are on pods started with
+                # the pointer's current values.
+                - name: ROLLOUTS
+                  value: cbioportal-go,cbioportal-go-api
               envFrom:
                 - secretRef:
                     name: clickhouse-go-import

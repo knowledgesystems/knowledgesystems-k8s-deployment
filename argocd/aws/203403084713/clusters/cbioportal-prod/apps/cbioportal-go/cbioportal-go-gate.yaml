@@ -1,0 +1,103 @@
+# The checks cbioportal-go and cbioportal-go-api run on a new set of pods
+# (the preview) before users move to it: each Rollout's
+# prePromotionAnalysis starts this template's Job. When the Job fails, the
+# Rollout aborts and users stay on the pods they are on. See the README,
+# "The gate".
+#
+# The Job runs ops/cbioportal.org/gate/run.sh of cbioportal-go from the
+# image cbioportal/cbioportal-go-e2e:
+#   1. go's contract tests that hold on any data, on the preview;
+#   2. key API answers (study list, study view counts, clinical bins,
+#      mutations, molecular data, ...) of the preview and the active pods
+#      compared; only answers that got worse fail (an error, an empty or a
+#      much shorter list);
+#   3. with e2e "true", the frontend's remote e2e suite (Playwright) on the
+#      preview, at the frontend commit the preview serves. A test that fails
+#      on the preview but passes on the active pods fails the Job.
+# It reaches both sets of pods through their Services, inside the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: cbioportal-go-gate
+  namespace: default
+  annotations:
+    # Before the Rollouts (wave -1) that use it.
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  args:
+    - name: preview-url
+    - name: active-url
+    - name: e2e
+      value: "false"
+  metrics:
+    - name: gate
+      provider:
+        job:
+          spec:
+            # One try: the checks retry flaky parts themselves.
+            backoffLimit: 0
+            # The longest a gate may take: 60 minutes for the e2e suite
+            # (it usually needs about half), 20 each for running failed
+            # spec files again on the new and on the current pods, and a
+            # few for the rest. Past it the Job fails, and so does the gate.
+            activeDeadlineSeconds: 6600
+            template:
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 1000
+                  runAsGroup: 1000
+                  fsGroup: 1000
+                # The dev/preview nodes: the cbio-api nodes that run the
+                # pods under test have little room to spare.
+                nodeSelector:
+                  workload: cbio-dev
+                tolerations:
+                  - key: "workload"
+                    operator: "Equal"
+                    value: "cbio-dev"
+                    effect: "NoSchedule"
+                containers:
+                  - name: gate
+                    # The release the pods run (see the README, "Releases").
+                    image: cbioportal/cbioportal-go-e2e:0.5.0
+                    imagePullPolicy: IfNotPresent
+                    env:
+                      - name: PREVIEW_URL
+                        value: "{{args.preview-url}}"
+                      - name: ACTIVE_URL
+                        value: "{{args.active-url}}"
+                      - name: E2E
+                        value: "{{args.e2e}}"
+                      - name: E2E_WORKERS
+                        value: "3"
+                      - name: E2E_MINUTES
+                        value: "60"
+                      - name: WORK
+                        value: /tmp/gate
+                    resources:
+                      requests:
+                        cpu: "1"
+                        memory: 2Gi
+                        ephemeral-storage: 1Gi
+                      limits:
+                        cpu: "3"
+                        memory: 4Gi
+                        ephemeral-storage: 4Gi
+                    volumeMounts:
+                      - name: tmp
+                        mountPath: /tmp
+                      # Chromium needs more shared memory than a pod's
+                      # default 64 MB.
+                      - name: shm
+                        mountPath: /dev/shm
+                volumes:
+                  - name: tmp
+                    emptyDir:
+                      sizeLimit: 4Gi
+                  - name: shm
+                    emptyDir:
+                      medium: Memory
+                      sizeLimit: 1Gi

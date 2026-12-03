@@ -2,9 +2,11 @@
 # cbioportal-go-api-deployment.yaml changes (a new release, or Reloader after
 # the mirror moves the cbioportal-go-active pointer to a new import), Argo
 # Rollouts starts a full new set of pods next to the old one. Once all new
-# pods are ready, it points the cbioportal-go-api Service at them in one
-# step, so every request after that answers from the new import. The old
-# pods finish their requests and stop a minute later.
+# pods are ready and pass the gate (cbioportal-go-gate.yaml: the API checks;
+# these pods serve no pages, so no e2e suite), it points the
+# cbioportal-go-api Service at them in one step, so every request after that
+# answers from the new import. The old pods finish their requests and stop
+# a minute later. When the gate fails, users stay on the old pods.
 #
 # The Service cbioportal-go-api-preview reaches the new pods before the
 # switch. The Rollout runs before the Deployment is applied (sync wave -1),
@@ -35,6 +37,14 @@ spec:
       previewService: cbioportal-go-api-preview
       autoPromotionEnabled: true
       scaleDownDelaySeconds: 60
+      prePromotionAnalysis:
+        templates:
+          - templateName: cbioportal-go-gate
+        args:
+          - name: preview-url
+            value: http://cbioportal-go-api-preview.default.svc
+          - name: active-url
+            value: http://cbioportal-go-api.default.svc
 ---
 apiVersion: v1
 kind: Service
