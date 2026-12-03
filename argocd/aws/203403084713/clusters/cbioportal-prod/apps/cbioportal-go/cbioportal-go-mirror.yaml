@@ -9,7 +9,7 @@
 # production's tables (without auth/credential tables) into the inactive
 # color, builds the portal database from them with
 # `cbioportal-import transform --from-prod`, and writes the new pointer values
-# to /work/state.env.
+# to /work/state.env, with SOURCE_SNAPSHOT, the production import they hold.
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -144,9 +144,17 @@ spec:
                   : "${CBIOPORTAL_DB:?missing from state.env}"
                   : "${CBIOPORTAL_RAW_DB:?missing from state.env}"
                   : "${CBIOPORTAL_REF_DB:?missing from state.env}"
-                  echo "patching cbioportal-go-active → ${CBIOPORTAL_DB} / ${CBIOPORTAL_RAW_DB} / ${CBIOPORTAL_REF_DB}"
+                  data="\"CBIOPORTAL_DB\":\"${CBIOPORTAL_DB}\",\"CBIOPORTAL_RAW_DB\":\"${CBIOPORTAL_RAW_DB}\",\"CBIOPORTAL_REF_DB\":\"${CBIOPORTAL_REF_DB}\""
+                  # SOURCE_SNAPSHOT: the production import the served
+                  # databases hold ("<color> <completed at>"). The import
+                  # pipeline checks it before importing. Older images do
+                  # not write it; then the key is left as it is.
+                  if [ -n "${SOURCE_SNAPSHOT+set}" ]; then
+                    data="${data},\"SOURCE_SNAPSHOT\":\"${SOURCE_SNAPSHOT}\""
+                  fi
+                  echo "patching cbioportal-go-active → ${CBIOPORTAL_DB} / ${CBIOPORTAL_RAW_DB} / ${CBIOPORTAL_REF_DB} (snapshot: ${SOURCE_SNAPSHOT-not reported})"
                   kubectl -n default patch configmap cbioportal-go-active --type=merge \
-                    -p "{\"data\":{\"CBIOPORTAL_DB\":\"${CBIOPORTAL_DB}\",\"CBIOPORTAL_RAW_DB\":\"${CBIOPORTAL_RAW_DB}\",\"CBIOPORTAL_REF_DB\":\"${CBIOPORTAL_REF_DB}\"}}"
+                    -p "{\"data\":{${data}}}"
               resources:
                 requests:
                   cpu: 10m
