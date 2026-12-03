@@ -1,0 +1,145 @@
+# beta.cbioportal.org: go's main branch (the :latest image, updated by Keel
+# on every push) with the frontend built into the image, so it shows the next
+# go release as it will ship. It reads the same databases as www (the
+# mirror's copy of production).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cbioportal-go-beta
+  namespace: default
+  labels:
+    run: cbioportal-go-beta
+  annotations:
+    configmap.reloader.stakater.com/reload: "cbioportal-go-active"
+    secret.reloader.stakater.com/reload: "clickhouse-go-portal,cbioportal-public-green"
+    # Keel polls Docker Hub and rolls the Deployment when the digest behind
+    # cbioportal/cbioportal-go:latest changes.
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/match-tag: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      run: cbioportal-go-beta
+  template:
+    metadata:
+      labels:
+        run: cbioportal-go-beta
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: cbioportal-go
+          image: cbioportal/cbioportal-go:latest
+          imagePullPolicy: Always
+          command: ["/usr/local/bin/cbioportal-api"]
+          # www's portal settings, shipped in the image, and www's frontend
+          # config. Search engines are kept out (robots.txt disallows all),
+          # and there is no sign-in.
+          args:
+            - --portal-properties=/app/deploy/public-portal.properties
+            - --always_show_study_group=PUBLIC
+            - --frontend.config=/cbioportal/frontendConfig.json
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8080"
+            - name: ACCESS_LOG
+              value: "true"
+            # The frontend built into the image (the version go's main pins).
+            - name: FRONTEND_DIR
+              value: /app/frontend
+            - name: SITE_BANNER
+              value: "Beta: the next release of cBioPortal's backend. Results may change without notice. Official portal:"
+            - name: SITE_BANNER_LINK
+              value: https://www.cbioportal.org
+            # Sessions in the public portal's session service, so www links
+            # open here too.
+            - name: SESSION_SERVICE_URL
+              value: https://session-service.cbioportal.org/api/sessions/public_portal/
+            - name: SESSION_SERVICE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cbioportal-public-green
+                  key: SESSION_SERVICE_USER_NAME
+            - name: SESSION_SERVICE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cbioportal-public-green
+                  key: SESSION_SERVICE_USER_PASSWORD
+            - name: ONCOKB_URL
+              value: https://www.oncokb.org/api/v1
+            - name: ONCOKB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cbioportal-public-green
+                  key: ONCOKB_TOKEN
+            # Tags this deployment's queries in ClickHouse's system.query_log.
+            - name: CLICKHOUSE_LOG_COMMENT
+              value: beta.cbioportal.org
+          envFrom:
+            - secretRef:
+                name: clickhouse-go-portal
+            - configMapRef:
+                name: cbioportal-go-active
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: frontend-config
+              mountPath: /cbioportal/
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+      # The same nodes as the Java build it replaces.
+      nodeSelector:
+        workload: cbio-dev
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: cbio-dev
+          effect: NoSchedule
+      volumes:
+        - name: frontend-config
+          configMap:
+            name: single-cell-frontend-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cbioportal-go-beta
+  namespace: default
+  labels:
+    run: cbioportal-go-beta
+spec:
+  selector:
+    run: cbioportal-go-beta
+  ports:
+    - port: 80
+      name: http
+      targetPort: 8080
+  type: ClusterIP

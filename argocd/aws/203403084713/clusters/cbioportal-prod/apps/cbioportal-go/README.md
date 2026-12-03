@@ -22,6 +22,7 @@ cbioportal-go repo.
 | `Deployment cbioportal-go` | 2 replicas of `cbioportal/cbioportal-go:latest` on port 8080 (API + frontend from `/app/frontend`), stateless: sessions in the public session service, logins in the public session Redis. Keel rolls it on new `:latest` digests; Reloader rolls it when `cbioportal-go-active` or `clickhouse-go-portal` changes. |
 | `Service cbioportal-go` | ClusterIP, port 80 → 8080. |
 | `Rollout` / `Deployment` / `Service cbioportal-go-api`, `Service cbioportal-go-api-preview` | The public REST API: api.cbioportal.org and www's non-browser API traffic. API-only, stateless: sessions in the public session service. 2 replicas on the same databases. It runs a pinned release (`cbioportal/cbioportal-go:<X.Y.Z>`) on the on-demand `cbio-api` nodes. The Rollout runs the pods and switches them blue-green; the Deployment holds their template. See [Blue-green switches](#blue-green-switches). |
+| `Deployment` / `Service cbioportal-go-master`, `cbioportal-go-beta` | master.cbioportal.org and beta.cbioportal.org: 1 pod each of `cbioportal/cbioportal-go:latest` (Keel rolls them on every push to go's main), on the same databases and session service as www, with no sign-in and crawlers kept out. master loads the frontend's master build from frontend.cbioportal.org; beta serves the frontend built into the image, so it shows the next go release as it will ship. Their routes are in `apps/cbioportal/cbio-ingress.yml`. See [master and beta](#master-and-beta). |
 | `TraefikService cbioportal-www-mirror-{green,blue}` | Sends a mirrored quarter of www's browser API traffic to `cbioportal-go` as well as to Java, and discards go's answers. |
 | `PodDisruptionBudget cbioportal-go`, `cbioportal-go-api` | Keep one pod serving through node drains. |
 | `Ingress cbioportal-go-ingress` | Traefik + cert-manager TLS (`go-cbioportal-cert`) for go.cbioportal.org, with the `ipblock` and `ratelimit-host` middlewares. |
@@ -142,6 +143,12 @@ page could get answers from both imports. To see a switch:
 `kubectl argo rollouts get rollout cbioportal-go-api` (with the
 [kubectl plugin](https://argo-rollouts.readthedocs.io/en/stable/installation/#kubectl-plugin-installation)),
 or `kubectl get rollout cbioportal-go-api`.
+
+## master and beta
+
+master.cbioportal.org and beta.cbioportal.org run go's main branch, so changes can be tried before a release reaches www. Both read the mirror's databases, which the pinned release builds. A change on main that needs new tables shows up on master and beta only after that release reaches the mirror; until then, go falls back to working the values out when it reads them.
+
+The weekly public color swap (knowledgesystems/cmo-pipelines, `public-db-color-swap-config.yaml`) also sets the service for these two hosts in `cbio-ingress.yml`. Its `host_to_service_map` must name `cbioportal-go-master` and `cbioportal-go-beta` for both colors; otherwise each swap moves the hosts back to the Java deployments.
 
 ## The Java reference
 
