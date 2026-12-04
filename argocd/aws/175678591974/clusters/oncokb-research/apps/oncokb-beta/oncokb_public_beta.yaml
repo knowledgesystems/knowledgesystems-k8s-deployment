@@ -41,6 +41,11 @@ spec:
               value: "http://oncokb-core-beta:8888"
             - name: APPLICATION_APIPROXYURL
               value: "http://oncokb-core-beta:8888"
+            - name: APPLICATION_MCPGATEWAYSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oncokb-mcp-gateway-secret
+                  key: secret
             - name: APPLICATION_REDIS_ENABLED
               value: "false"
             - name: APPLICATION_REDIS_TYPE
