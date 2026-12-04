@@ -88,7 +88,7 @@ airflowLocalSettings: |-
           ).one()
       target = (conf or {}).get("target", "containerized")
       profiles = json.loads(annotations.pop(key))
-      profile = profiles["public" if target == "containerized" else target]
+      profile = profiles["public_v7" if target == "public_v7" else "public"]
       override = PodGenerator.deserialize_model_dict(profile)
       pod.spec = PodGenerator.reconcile_pods(pod, override).spec
 
