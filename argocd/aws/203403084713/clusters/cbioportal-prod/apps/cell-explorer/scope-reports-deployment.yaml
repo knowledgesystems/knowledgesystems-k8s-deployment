@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: scope-reports
-          image: ghcr.io/cbioportal/scope-reports-service:sha-2d3f82e@sha256:33a228206b3ce671a809710593ed94f5ebc24ce016bc7a9489330344e5da2986
+          image: ghcr.io/cbioportal/scope-reports-service:sha-484f341@sha256:4473e755fdbb22a230b784ffa217d1c7b3cd0dc56a00604ae28c8911892f2e50
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
