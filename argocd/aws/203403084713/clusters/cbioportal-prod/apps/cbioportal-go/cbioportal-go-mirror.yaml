@@ -9,7 +9,7 @@
 # production's tables (without auth/credential tables) into the inactive
 # color, builds the portal database from them with
 # `cbioportal-import transform --from-prod`, and writes the new pointer values
-# to /work/state.env.
+# to /work/state.env, with SOURCE_SNAPSHOT, the production import they hold.
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -91,8 +91,10 @@ spec:
                 sizeLimit: 1Gi
           initContainers:
             - name: mirror
+              # The release cbioportal-go and cbioportal-go-api run, so the
+              # databases it builds are the ones they read.
               image: cbioportal/cbioportal-go:0.4.0
-              imagePullPolicy: Always
+              imagePullPolicy: IfNotPresent
               command: ["/app/deploy/mirror-prod.sh"]
               securityContext:
                 runAsNonRoot: true
@@ -118,6 +120,12 @@ spec:
                       name: cbioportal-db-status
                       key: public_db.active_color
                       optional: true
+                # The Job's name: when a pod dies and the Job retries it, the
+                # new pod takes over the build lock instead of waiting for it.
+                - name: JOB_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.labels['batch.kubernetes.io/job-name']
               envFrom:
                 - secretRef:
                     name: clickhouse-go-import
@@ -144,9 +152,17 @@ spec:
                   : "${CBIOPORTAL_DB:?missing from state.env}"
                   : "${CBIOPORTAL_RAW_DB:?missing from state.env}"
                   : "${CBIOPORTAL_REF_DB:?missing from state.env}"
-                  echo "patching cbioportal-go-active → ${CBIOPORTAL_DB} / ${CBIOPORTAL_RAW_DB} / ${CBIOPORTAL_REF_DB}"
+                  data="\"CBIOPORTAL_DB\":\"${CBIOPORTAL_DB}\",\"CBIOPORTAL_RAW_DB\":\"${CBIOPORTAL_RAW_DB}\",\"CBIOPORTAL_REF_DB\":\"${CBIOPORTAL_REF_DB}\""
+                  # SOURCE_SNAPSHOT: the production import the served
+                  # databases hold ("<color> <completed at>"). The import
+                  # pipeline checks it before importing. Older images do
+                  # not write it; then the key is left as it is.
+                  if [ -n "${SOURCE_SNAPSHOT+set}" ]; then
+                    data="${data},\"SOURCE_SNAPSHOT\":\"${SOURCE_SNAPSHOT}\""
+                  fi
+                  echo "patching cbioportal-go-active → ${CBIOPORTAL_DB} / ${CBIOPORTAL_RAW_DB} / ${CBIOPORTAL_REF_DB} (snapshot: ${SOURCE_SNAPSHOT-not reported})"
                   kubectl -n default patch configmap cbioportal-go-active --type=merge \
-                    -p "{\"data\":{\"CBIOPORTAL_DB\":\"${CBIOPORTAL_DB}\",\"CBIOPORTAL_RAW_DB\":\"${CBIOPORTAL_RAW_DB}\",\"CBIOPORTAL_REF_DB\":\"${CBIOPORTAL_REF_DB}\"}}"
+                    -p "{\"data\":{${data}}}"
               resources:
                 requests:
                   cpu: 10m

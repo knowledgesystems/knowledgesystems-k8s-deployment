@@ -46,6 +46,7 @@ spec:
         - /data/CBIOPORTAL_DB
         - /data/CBIOPORTAL_RAW_DB
         - /data/CBIOPORTAL_REF_DB
+        - /data/SOURCE_SNAPSHOT
     # Argo Rollouts points these Services at one set of the Rollout's pods.
     - group: ""
       kind: Service
@@ -56,6 +57,18 @@ spec:
     - group: ""
       kind: Service
       name: cbioportal-go-api-preview
+      namespace: default
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+    - group: ""
+      kind: Service
+      name: cbioportal-go
+      namespace: default
+      jsonPointers:
+        - /spec/selector/rollouts-pod-template-hash
+    - group: ""
+      kind: Service
+      name: cbioportal-go-preview
       namespace: default
       jsonPointers:
         - /spec/selector/rollouts-pod-template-hash
