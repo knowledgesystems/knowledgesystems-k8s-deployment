@@ -50,3 +50,14 @@ variable "LFS_PATH_PREFIX" {
   type        = string
   default     = "lfs"
 }
+variable "SCOPE_REPORTS_CLUSTER_NAME" {
+  description = "EKS cluster the scope reports gatekeeper runs on; its OIDC provider is trusted by the gatekeeper role"
+  type        = string
+  default     = "cbioportal-prod-a9438edd"
+}
+
+variable "SCOPE_REPORTS_BUCKET_NAME" {
+  description = "Bucket in the scope account (890742576217) holding the scope portal reports"
+  type        = string
+  default     = "msk-scope-reports"
+}
