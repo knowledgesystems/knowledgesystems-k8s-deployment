@@ -1,6 +1,6 @@
 // Authenticated scope portal reports, stored as <report-id>/<relative path>.
 //
-// Readers: nobody directly. The scope reports gatekeeper (a service on the
+// Readers: nobody directly. The scope reports service (a service on the
 // cbioportal-prod cluster, account 203403084713) checks a viewer's report
 // access in Supabase and hands out short-lived presigned URLs signed with its
 // own role, which this bucket policy lets read. Browsers then fetch the files
@@ -93,22 +93,22 @@ resource "aws_s3_bucket_cors_configuration" "reports" {
 
 data "aws_iam_policy_document" "reports" {
   statement {
-    sid    = "GatekeeperRead"
+    sid    = "ScopeReportsServiceRead"
     effect = "Allow"
     principals {
       type        = "AWS"
-      identifiers = [var.reports_gatekeeper_role_arn]
+      identifiers = [var.reports_service_role_arn]
     }
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.reports.arn}/*"]
   }
 
   statement {
-    sid    = "GatekeeperList"
+    sid    = "ScopeReportsServiceList"
     effect = "Allow"
     principals {
       type        = "AWS"
-      identifiers = [var.reports_gatekeeper_role_arn]
+      identifiers = [var.reports_service_role_arn]
     }
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.reports.arn]

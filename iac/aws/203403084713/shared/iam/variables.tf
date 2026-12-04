@@ -51,7 +51,7 @@ variable "LFS_PATH_PREFIX" {
   default     = "lfs"
 }
 variable "SCOPE_REPORTS_CLUSTER_NAME" {
-  description = "EKS cluster the scope reports gatekeeper runs on; its OIDC provider is trusted by the gatekeeper role"
+  description = "EKS cluster the scope reports service runs on; its OIDC provider is trusted by the scope reports role"
   type        = string
   default     = "cbioportal-prod-a9438edd"
 }

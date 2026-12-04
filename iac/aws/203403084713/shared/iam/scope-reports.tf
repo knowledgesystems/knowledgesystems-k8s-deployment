@@ -1,6 +1,6 @@
-# ── Scope portal reports gatekeeper ───────────────────────────────────
-# The gatekeeper runs on the cbioportal-prod cluster (namespace cell-explorer,
-# ServiceAccount scope-reports-gatekeeper). It checks a viewer's report access
+# ── Scope portal reports service ───────────────────────────────────
+# The service runs on the cbioportal-prod cluster (namespace cell-explorer,
+# ServiceAccount scope-reports). It checks a viewer's report access
 # and hands out short-lived presigned URLs signed with this role, so browsers
 # read report files straight from S3. The msk-scope-reports bucket lives in the
 # scope account (890742576217, iac/aws/890742576217/shared/s3/reports.tf), whose
@@ -19,10 +19,10 @@ locals {
   scope_reports_oidc_provider = trimprefix(data.aws_eks_cluster.scope_reports.identity[0].oidc[0].issuer, "https://")
 }
 
-resource "aws_iam_policy" "userServicePolicyScopeReportsGatekeeper" {
-  name        = "userServicePolicyScopeReportsGatekeeper"
+resource "aws_iam_policy" "userServicePolicyScopeReports" {
+  name        = "userServicePolicyScopeReports"
   path        = "/"
-  description = "Policy to allow the scope reports gatekeeper to read the msk-scope-reports bucket in the scope account"
+  description = "Policy to allow the scope reports service to read the msk-scope-reports bucket in the scope account"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -48,9 +48,9 @@ resource "aws_iam_policy" "userServicePolicyScopeReportsGatekeeper" {
   }
 }
 
-resource "aws_iam_role" "userServiceRoleScopeReportsGatekeeper" {
-  name        = "userServiceRoleScopeReportsGatekeeper"
-  description = "Role the scope reports gatekeeper assumes through IRSA to presign report file URLs"
+resource "aws_iam_role" "userServiceRoleScopeReports" {
+  name        = "userServiceRoleScopeReports"
+  description = "Role the scope reports service assumes through IRSA to presign report file URLs"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -64,7 +64,7 @@ resource "aws_iam_role" "userServiceRoleScopeReportsGatekeeper" {
         Condition = {
           StringEquals = {
             "${local.scope_reports_oidc_provider}:aud" = "sts.amazonaws.com"
-            "${local.scope_reports_oidc_provider}:sub" = "system:serviceaccount:cell-explorer:scope-reports-gatekeeper"
+            "${local.scope_reports_oidc_provider}:sub" = "system:serviceaccount:cell-explorer:scope-reports"
           }
         }
       }
@@ -79,12 +79,12 @@ resource "aws_iam_role" "userServiceRoleScopeReportsGatekeeper" {
   }
 }
 
-resource "aws_iam_role_policy_attachment" "userServicePolicyAttachmentScopeReportsGatekeeper" {
-  role       = aws_iam_role.userServiceRoleScopeReportsGatekeeper.name
-  policy_arn = aws_iam_policy.userServicePolicyScopeReportsGatekeeper.arn
+resource "aws_iam_role_policy_attachment" "userServicePolicyAttachmentScopeReports" {
+  role       = aws_iam_role.userServiceRoleScopeReports.name
+  policy_arn = aws_iam_policy.userServicePolicyScopeReports.arn
 }
 
-output "scope_reports_gatekeeper_role_arn" {
-  value       = aws_iam_role.userServiceRoleScopeReportsGatekeeper.arn
-  description = "ARN of the IAM Role the scope reports gatekeeper uses to read the msk-scope-reports bucket"
+output "scope_reports_role_arn" {
+  value       = aws_iam_role.userServiceRoleScopeReports.arn
+  description = "ARN of the IAM Role the scope reports service uses to read the msk-scope-reports bucket"
 }

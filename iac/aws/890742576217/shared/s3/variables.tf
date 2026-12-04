@@ -97,10 +97,10 @@ variable "classification" {
 }
 
 
-variable "reports_gatekeeper_role_arn" {
+variable "reports_service_role_arn" {
   type        = string
-  description = "IAM role (cluster account 203403084713) the scope reports gatekeeper uses to presign report file URLs. Defined in iac/aws/203403084713/shared/iam/scope-reports.tf."
-  default     = "arn:aws:iam::203403084713:role/userServiceRoleScopeReportsGatekeeper"
+  description = "IAM role (cluster account 203403084713) the scope reports service uses to presign report file URLs. Defined in iac/aws/203403084713/shared/iam/scope-reports.tf."
+  default     = "arn:aws:iam::203403084713:role/userServiceRoleScopeReports"
   nullable    = false
 }
 
