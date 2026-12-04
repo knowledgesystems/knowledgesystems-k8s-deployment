@@ -97,3 +97,16 @@ variable "classification" {
 }
 
 
+variable "reports_service_role_arn" {
+  type        = string
+  description = "IAM role (cluster account 203403084713) the scope reports service uses to presign report file URLs. Defined in iac/aws/203403084713/shared/iam/scope-reports.tf."
+  default     = "arn:aws:iam::203403084713:role/userServiceRoleScopeReports"
+  nullable    = false
+}
+
+variable "reports_cors_origins" {
+  type        = list(string)
+  description = "Origins whose pages may fetch report files from the reports bucket (the scope portal, and local dev)."
+  default     = ["https://scope.mskcc.org", "http://localhost:8084"]
+  nullable    = false
+}

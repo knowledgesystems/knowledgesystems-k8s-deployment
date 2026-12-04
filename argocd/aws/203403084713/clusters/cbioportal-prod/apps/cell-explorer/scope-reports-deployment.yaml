@@ -1,0 +1,109 @@
+# scope-reports: checks a scope portal (scope.mskcc.org) user's Supabase token and report
+# access, then hands out 5-minute presigned links to report files in the private
+# msk-scope-reports bucket. Code: github.com/cBioPortal/scope-reports-service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scope-reports
+  namespace: cell-explorer
+  labels:
+    app: scope-reports
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: scope-reports
+  template:
+    metadata:
+      labels:
+        app: scope-reports
+    spec:
+      serviceAccountName: scope-reports
+      nodeSelector:
+        workload: cell-explorer
+      tolerations:
+        - key: "workload"
+          operator: "Equal"
+          value: "cell-explorer"
+          effect: "NoSchedule"
+      # Prefer one pod per node (soft, as cell-explorer does).
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: scope-reports
+          matchLabelKeys:
+            - pod-template-hash
+      securityContext:
+        # The image's USER is "node"; a numeric id lets the kubelet verify runAsNonRoot.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: scope-reports
+          image: ghcr.io/cbioportal/scope-reports-service:sha-484f341@sha256:4473e755fdbb22a230b784ffa217d1c7b3cd0dc56a00604ae28c8911892f2e50
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            # Public values (the same ones the portal ships in its bundle). No secrets:
+            # access checks run with the viewer's own token.
+            - name: SUPABASE_URL
+              value: "https://avgyirmasaqvcrdksalg.supabase.co"
+            - name: SUPABASE_PUBLISHABLE_KEY
+              value: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF2Z3lpcm1hc2FxdmNyZGtzYWxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzcwODEwNTMsImV4cCI6MjA1MjY1NzA1M30.NSmX9QZ25EFRYbw-I92ZAzSG6JePfaAYBYS0r1wFmOI"
+            - name: REPORTS_BUCKET
+              value: "msk-scope-reports"
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: ALLOWED_ORIGINS
+              value: "https://scope.mskcc.org,http://localhost:8084"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scope-reports
+  namespace: cell-explorer
+  labels:
+    app: scope-reports
+spec:
+  selector:
+    app: scope-reports
+  ports:
+    - port: 80
+      targetPort: 8080
+      name: http
+  type: ClusterIP

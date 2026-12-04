@@ -78,6 +78,36 @@ Using `ADMIN_API_KEY`, create datasources/datasets via the admin API
 - Rollout: `kubectl apply -f mcp-deployment.yaml`, wait for `Ready`, then
   `kubectl apply -f mcp-ingress.yaml`, then sync the `cell-explorer` Application.
 
+## Scope reports service
+
+`scope-reports-*.yaml` run **scope-reports**
+([cBioPortal/scope-reports-service](https://github.com/cBioPortal/scope-reports-service)).
+It is a small Node service for the scope portal (https://scope.mskcc.org), and it shares this
+namespace's nodes but is otherwise unrelated to cell-explorer.
+
+For a signed-in portal user it:
+1. Checks with Supabase, using the user's own token, that they may see a report.
+2. Returns a 5-minute presigned S3 link to the report file.
+
+The report files live in the private bucket `msk-scope-reports` in the scope account
+(890742576217). S3 serves the bytes directly, so there is no size limit.
+
+- Public at `https://scope-reports.cbioportal.org`. Unauthenticated requests get `401`; only
+  `/healthz` is open.
+- AWS access is IRSA. The ServiceAccount `scope-reports` maps to
+  `arn:aws:iam::203403084713:role/userServiceRoleScopeReports`, defined in
+  `iac/aws/203403084713/shared/iam/scope-reports.tf`. The bucket policy in
+  `iac/aws/890742576217/shared/s3/reports.tf` allows that role to read.
+- Settings are plain `env` in the Deployment (the Supabase URL and the publishable key the portal
+  already ships). Nothing is secret.
+- The image is `ghcr.io/cbioportal/scope-reports-service`, built from that repo's `main` and
+  pinned here by digest.
+- Rollout:
+  1. `kubectl apply -f` the ServiceAccount, the Deployment, then the PDB; wait for `2/2` ready.
+  2. Point the `scope-reports.cbioportal.org` DNS record at the Traefik load balancer (see DNS).
+  3. Apply the Ingress.
+  4. Sync the `cell-explorer` Application.
+
 ## Notes
 - Image tag is pinned (not `latest`). To deploy a new version, bump it in **both**
   `deployment.yaml` and `image-prepull.yaml`.
