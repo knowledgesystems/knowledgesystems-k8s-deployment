@@ -7,7 +7,7 @@ metadata:
     run: fusion-annotation-api
   annotations:
     # Keel polls Docker Hub and rolls the Deployment when the digest behind
-    # genomenexus/fusion-annotation-api:latest changes, which the release workflow does on
+    # gaojianjiong/fusion-annotation-api:latest changes, which the release workflow does on
     # every release.
     keel.sh/policy: force
     keel.sh/trigger: poll
@@ -29,7 +29,7 @@ spec:
     spec:
       containers:
         - name: fusion-annotation-api
-          image: genomenexus/fusion-annotation-api:latest
+          image: gaojianjiong/fusion-annotation-api:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
