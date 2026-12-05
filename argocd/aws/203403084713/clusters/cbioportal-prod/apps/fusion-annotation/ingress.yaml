@@ -24,18 +24,7 @@ spec:
                   number: 80
             path: /
             pathType: Prefix
-    - host: fusion-annotation-mcp.genomenexus.org
-      http:
-        paths:
-          - backend:
-              service:
-                name: fusion-annotation-mcp
-                port:
-                  number: 80
-            path: /
-            pathType: Prefix
   tls:
     - hosts:
         - fusion-annotation.genomenexus.org
-        - fusion-annotation-mcp.genomenexus.org
       secretName: fusion-annotation-cert

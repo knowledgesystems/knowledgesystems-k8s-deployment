@@ -8,7 +8,7 @@ metadata:
   annotations:
     # Keel polls Docker Hub and rolls the Deployment when the digest behind
     # gaojianjiong/fusion-annotation-api:latest changes, which the release workflow does on
-    # every release.
+    # every release. This one image serves the web UI (/), the REST API (/api) and MCP (/mcp).
     keel.sh/policy: force
     keel.sh/trigger: poll
     keel.sh/match-tag: "true"
@@ -34,6 +34,11 @@ spec:
           ports:
             - containerPort: 8080
               protocol: TCP
+          env:
+            # Bare hostname, no scheme or path: the MCP endpoint (/mcp) rejects any other
+            # Host header. The REST API and web UI are not Host-checked.
+            - name: FUSION_ANNOTATION_ALLOWED_HOSTS
+              value: fusion-annotation.genomenexus.org
           readinessProbe:
             httpGet:
               path: /health
