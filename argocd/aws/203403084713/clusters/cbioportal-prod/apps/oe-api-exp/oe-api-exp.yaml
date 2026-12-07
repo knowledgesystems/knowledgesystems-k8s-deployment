@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oe-api-exp
+  namespace: genome-nexus
+  labels:
+    run: oe-api-exp
+  annotations:
+    # Keel polls Docker Hub and rolls the Deployment when the digest behind
+    # gaojianjiong/oe-api-exp:latest changes. This one image serves the web UI (/),
+    # the REST API (/api) and MCP (/mcp).
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/match-tag: "true"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      run: oe-api-exp
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        run: oe-api-exp
+    spec:
+      # Answers stream for up to the ingress's 300s request cap; uvicorn drains in-flight
+      # requests on SIGTERM, so the pod needs that long plus a margin before SIGKILL.
+      terminationGracePeriodSeconds: 330
+      containers:
+        - name: oe-api-exp
+          image: gaojianjiong/oe-api-exp:latest
+          imagePullPolicy: Always
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            # Bare hostname, no scheme or path: the MCP endpoint (/mcp) rejects any other
+            # Host header. The web UI and REST API are not Host-checked.
+            - name: OE_ALLOWED_HOSTS
+              value: oe.genomenexus.org
+          # OPENEVIDENCE_API_KEY is deliberately unset: every visitor and MCP client must
+          # send their own token in x-api-token.
+          readinessProbe:
+            httpGet:
+              path: /api/models
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/models
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      # Same node group as the rest of this namespace. The anti-affinity spreads the two
+      # replicas across its two nodes, so the PDB protects against losing one node.
+      nodeSelector:
+        workload: genome-nexus
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: genome-nexus
+          effect: NoSchedule
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    run: oe-api-exp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oe-api-exp
+  namespace: genome-nexus
+  labels:
+    run: oe-api-exp
+spec:
+  type: ClusterIP
+  selector:
+    run: oe-api-exp
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: oe-api-exp
+  namespace: genome-nexus
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      run: oe-api-exp
