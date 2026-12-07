@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oe-api-exp
+  namespace: genome-nexus
+  labels:
+    run: oe-api-exp
+  annotations:
+    # Keel polls Docker Hub and rolls the Deployment when the digest behind
+    # gaojianjiong/oe-api-exp:latest changes. This one image serves the web UI (/),
+    # the REST API (/api) and MCP (/mcp).
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/match-tag: "true"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      run: oe-api-exp
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        run: oe-api-exp
+    spec:
+      containers:
+        - name: oe-api-exp
+          image: gaojianjiong/oe-api-exp:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            # Bare hostname, no scheme or path: the MCP endpoint (/mcp) rejects any other
+            # Host header. The web UI and REST API are not Host-checked.
+            - name: OE_ALLOWED_HOSTS
+              value: oe.genomenexus.org
+          # OPENEVIDENCE_API_KEY is deliberately unset: every visitor and MCP client must
+          # send their own token in x-api-token.
+          readinessProbe:
+            httpGet:
+              path: /api/models
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/models
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      nodeSelector:
+        workload-class: x86-general
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oe-api-exp
+  namespace: genome-nexus
+  labels:
+    run: oe-api-exp
+spec:
+  type: ClusterIP
+  selector:
+    run: oe-api-exp
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: oe-api-exp
+  namespace: genome-nexus
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      run: oe-api-exp
