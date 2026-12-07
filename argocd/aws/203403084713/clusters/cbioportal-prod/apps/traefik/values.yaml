@@ -56,6 +56,8 @@ logs:
           Authorization: redact
           Cookie: redact
           Set-Cookie: redact
+          # Callers' OpenEvidence tokens (oe-api-exp).
+          X-Api-Token: redact
 additionalArguments:
   - "--serversTransport.forwardingTimeouts.dialTimeout=300s"
   - "--serversTransport.forwardingTimeouts.responseHeaderTimeout=300s"
