@@ -27,6 +27,9 @@ spec:
       labels:
         run: oe-api-exp
     spec:
+      # Answers stream for up to the ingress's 300s request cap; uvicorn drains in-flight
+      # requests on SIGTERM, so the pod needs that long plus a margin before SIGKILL.
+      terminationGracePeriodSeconds: 330
       containers:
         - name: oe-api-exp
           image: gaojianjiong/oe-api-exp:latest
