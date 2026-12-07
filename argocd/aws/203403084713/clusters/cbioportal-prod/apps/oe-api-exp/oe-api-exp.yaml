@@ -71,8 +71,24 @@ spec:
               memory: 256Mi
             limits:
               memory: 512Mi
+      # Same node group as the rest of this namespace. The anti-affinity spreads the two
+      # replicas across its two nodes, so the PDB protects against losing one node.
       nodeSelector:
-        workload-class: x86-general
+        workload: genome-nexus
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: genome-nexus
+          effect: NoSchedule
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    run: oe-api-exp
 ---
 apiVersion: v1
 kind: Service
