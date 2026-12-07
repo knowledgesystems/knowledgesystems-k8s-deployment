@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fusion-annotation-api
+  namespace: genome-nexus
+  labels:
+    run: fusion-annotation-api
+  annotations:
+    # Keel polls Docker Hub and rolls the Deployment when the digest behind
+    # gaojianjiong/fusion-annotation:latest changes, which the release workflow does on
+    # every release. This one image serves the web UI (/), the REST API (/api) and MCP (/mcp).
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/match-tag: "true"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      run: fusion-annotation-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        run: fusion-annotation-api
+    spec:
+      containers:
+        - name: fusion-annotation-api
+          image: gaojianjiong/fusion-annotation:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            # Bare hostname, no scheme or path: the MCP endpoint (/mcp) rejects any other
+            # Host header. The REST API and web UI are not Host-checked.
+            - name: FUSION_ANNOTATION_ALLOWED_HOSTS
+              value: fusion-annotation.genomenexus.org
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              memory: 1536Mi
+      # Same node group as the rest of this namespace. The anti-affinity spreads the two
+      # replicas across its two nodes, so the PDB protects against losing one node.
+      nodeSelector:
+        workload: genome-nexus
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: genome-nexus
+          effect: NoSchedule
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    run: fusion-annotation-api
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fusion-annotation-api
+  namespace: genome-nexus
+  labels:
+    run: fusion-annotation-api
+spec:
+  type: ClusterIP
+  selector:
+    run: fusion-annotation-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fusion-annotation-api
+  namespace: genome-nexus
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      run: fusion-annotation-api
