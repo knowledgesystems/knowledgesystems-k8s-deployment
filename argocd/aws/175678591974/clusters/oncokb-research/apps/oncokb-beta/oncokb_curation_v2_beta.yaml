@@ -40,7 +40,7 @@ spec:
     spec:
       containers:
         - name: oncokb-curation-v2-beta
-          image: mskcc/oncokb-curation-v2:0.1.0
+          image: mskcc/oncokb-curation-v2:0.1.1
           imagePullPolicy: Always
           env:
             - name: PROFILE
