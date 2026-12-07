@@ -124,6 +124,18 @@ jobs:
           echo ""
           echo "All Kubernetes manifests passed validation."
 
+  require-ingress-routes:
+    name: Require Traefik IngressRoutes (cbioportal-prod)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PyYAML
+        run: pip install pyyaml
+
+      - name: Reject new Kubernetes Ingresses
+        run: python .github/scripts/validate_ingress_routes.py
+
   validate-slide-viewer-triage:
     name: Validate dormant WSI triage manifests
     runs-on: ubuntu-latest
