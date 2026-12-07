@@ -228,6 +228,7 @@ spec:
             - --chat.sidebar.url=http://cbioportal-chat-sidebar:4000
             - --chat.sidebar.allowed_domains=$(CHAT_SIDEBAR_ALLOWED_DOMAINS)
             - --chat.sidebar.allowed_users=$(CHAT_SIDEBAR_ALLOWED_USERS)
+            - --chat.sidebar.enabled=true
           command:
             - java
           env:
