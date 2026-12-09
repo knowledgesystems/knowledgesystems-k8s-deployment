@@ -26,6 +26,13 @@ spec:
       run: cbioagent-clickhouse-mcp
   template:
     metadata:
+      annotations:
+        # source: python makes Datadog read the level from each line (stderr is otherwise
+        # all "error"); the multi-line rule keeps logged SQL and tracebacks as one entry.
+        ad.datadoghq.com/cbioagent-clickhouse-mcp.logs: >-
+          [{"source": "python", "service": "mcp",
+            "log_processing_rules": [{"type": "multi_line", "name": "log_start",
+              "pattern": "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"}]}]
       labels:
         run: cbioagent-clickhouse-mcp
     spec:
