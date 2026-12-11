@@ -51,7 +51,7 @@ spec:
             - pod-template-hash
       containers:
         - name: cell-explorer
-          image: ghcr.io/cbioportal/cell-explorer-py:sha-95d31be@sha256:27ad49e083846c2c35c9fd77cb0c4e04a3199913903ef65c22dd1eb9cfbf7478
+          image: ghcr.io/cbioportal/cell-explorer-py:sha-95d31be@sha256:c4c3c47d7de829f691ed13d26be58334f29aea267c278370e6bada11e9229fab
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
