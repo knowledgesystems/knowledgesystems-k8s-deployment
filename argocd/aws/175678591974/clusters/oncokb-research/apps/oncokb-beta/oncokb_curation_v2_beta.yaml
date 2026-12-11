@@ -40,7 +40,7 @@ spec:
     spec:
       containers:
         - name: oncokb-curation-v2-beta
-          image: mskcc/oncokb-curation-v2:0.1.1
+          image: mskcc/oncokb-curation-v2:0.1.2
           imagePullPolicy: Always
           env:
             - name: PROFILE
@@ -50,6 +50,9 @@ spec:
               value: https://beta.curation.oncokb.org
             - name: MYSQL_PORT
               value: "3306"
+            # Encrypts without verifying the RDS certificate, whose CA is not in the image's trust store.
+            - name: MYSQL_TLS
+              value: skip-verify
             # Shares the database (and login) with the old beta, oncokb_curation_beta.yaml. This app
             # runs no migrations, so it does not change the schema.
             - name: MYSQL_DATABASE
