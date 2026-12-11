@@ -78,7 +78,7 @@ spec:
             - secretRef:
                 name: redis-cluster
             - secretRef:
-                name: oncokb-db-public-rds-oncokb-public
+                name: oncokb-db-public-rds-2-oncokb-public
             - secretRef:
                 name: oncokb-research-sa
           readinessProbe:

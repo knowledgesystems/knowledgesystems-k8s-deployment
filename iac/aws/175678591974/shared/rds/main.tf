@@ -74,8 +74,8 @@ resource "aws_db_instance" "oncokb_public_db" {
   username             = var.MASTER_USERNAME
   password             = data.aws_secretsmanager_secret_version.rds_master_password.secret_string
   port                 = 3306
-  parameter_group_name = "default.mysql8.0"
-  option_group_name    = "default:mysql-8-0"
+  parameter_group_name = "default.mysql8.4"
+  option_group_name    = "default:mysql-8-4"
 
   multi_az            = false
   publicly_accessible = var.PUBLICLY_ACCESSIBLE
@@ -92,7 +92,63 @@ resource "aws_db_instance" "oncokb_public_db" {
   performance_insights_enabled = false
   skip_final_snapshot          = true
 
-  tags = {
+  tags = merge(var.DB_TAGS, {
     Name = var.DB_INSTANCE_IDENTIFIER
+  })
+}
+
+resource "aws_db_parameter_group" "oncokb_public_db_2" {
+  name   = "${var.DB_INSTANCE_IDENTIFIER}-2-params"
+  family = "mysql8.4"
+
+  parameter {
+    name         = "require_secure_transport"
+    value        = "1"
+    apply_method = "immediate"
+  }
+
+  tags = {
+    Name = "${var.DB_INSTANCE_IDENTIFIER}-2-params"
+  }
+}
+
+resource "aws_db_instance" "oncokb_public_db_2" {
+  identifier           = "${var.DB_INSTANCE_IDENTIFIER}-2"
+  engine               = var.DB_ENGINE
+  engine_version       = var.DB_ENGINE_VERSION
+  instance_class       = var.DB_INSTANCE_CLASS
+  username             = var.MASTER_USERNAME
+  password             = data.aws_secretsmanager_secret_version.rds_master_password.secret_string
+  port                 = 3306
+  parameter_group_name = aws_db_parameter_group.oncokb_public_db_2.name
+  option_group_name    = "default:mysql-8-4"
+
+  restore_to_point_in_time {
+    source_db_instance_identifier = aws_db_instance.oncokb_public_db.identifier
+    use_latest_restorable_time    = true
+  }
+
+  multi_az            = false
+  publicly_accessible = var.PUBLICLY_ACCESSIBLE
+
+  allocated_storage     = aws_db_instance.oncokb_public_db.allocated_storage
+  max_allocated_storage = var.MAX_ALLOCATED_STORAGE
+  storage_type          = var.STORAGE_TYPE
+  storage_encrypted     = var.STORAGE_ENCRYPTED
+  kms_key_id            = data.aws_kms_alias.rds.target_key_arn
+
+  db_subnet_group_name   = aws_db_subnet_group.oncokb_public_db.name
+  vpc_security_group_ids = [aws_security_group.oncokb_public_db_sg.id]
+
+  performance_insights_enabled = false
+  skip_final_snapshot          = true
+
+  tags = merge(var.DB_TAGS, {
+    Name = "${var.DB_INSTANCE_IDENTIFIER}-2"
+  })
+
+  # Storage autoscales past the size copied from the source, and the restore source only matters at creation.
+  lifecycle {
+    ignore_changes = [allocated_storage, restore_to_point_in_time]
   }
 }

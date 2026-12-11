@@ -57,7 +57,7 @@ spec:
             - secretRef:
                 name: oncokb-transcript-beta
             - secretRef:
-                name: oncokb-db-oncokb-transcript
+                name: oncokb-db-public-rds-2-oncokb-transcript
             - secretRef:
                 name: redis-cluster-beta
           readinessProbe:

@@ -55,7 +55,7 @@ variable "DB_ENGINE" {
 variable "DB_ENGINE_VERSION" {
   description = "Database engine version"
   type        = string
-  default     = "8.0.42"
+  default     = "8.4.9"
 }
 
 variable "DB_INSTANCE_CLASS" {
@@ -110,4 +110,18 @@ variable "KMS_KEY_ID" {
   description = "KMS alias name for storage encryption"
   type        = string
   default     = "alias/aws/rds"
+}
+
+variable "DB_TAGS" {
+  description = "Tags applied to the RDS instances"
+  type        = map(string)
+  default = {
+    application        = "oncokb"
+    "application-id"   = "APM0002310"
+    "application-tier" = "tier-2"
+    "cost-center"      = "50548"
+    env                = "research"
+    "owner-email"      = "gaoj@mskcc.org"
+    "service-id"       = "BSN0004304"
+  }
 }
