@@ -53,9 +53,44 @@ spec:
         paths:
           # Keep the allowlist explicit: do not expose metrics, OpenAPI, or
           # any future application route through the public ingress.
-          # alignments: a patient's precomputed slide alignments (opaque slide
-          # keys only), authorized against studyId like the pixel routes.
-          - path: /wsi(/|$)(tiles(/.*)?|thumbnails(/.*)?|alignments/patient/[A-Za-z0-9][A-Za-z0-9_-]*\.json)$
+          - path: /wsi(/|$)(tiles(/.*)?|thumbnails(/.*)?)$
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: slide-viewer-triage
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: slide-viewer-triage-wsi-alignments
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: HTTP
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+    # A patient's precomputed slide alignments (opaque slide keys and
+    # transforms). The file is its own payload, so the portal must allow the
+    # session the study and know the patient in it: it answers 404 for a
+    # patient outside the study, which refuses like a 403. $wsi_study and
+    # $wsi_patient come from the controller's http-snippet maps on
+    # $request_uri (ingress/values.yaml); a missing or invalid one is "!".
+    nginx.ingress.kubernetes.io/auth-url: "http://eks-msk-beta-wsi-auth.default.svc.cluster.local/api/studies/$wsi_study/patients/$wsi_patient"
+    nginx.ingress.kubernetes.io/auth-method: GET
+    nginx.ingress.kubernetes.io/auth-cache-key: "$cookie_JSESSIONID$cookie_SESSION$wsi_study$wsi_patient"
+    nginx.ingress.kubernetes.io/auth-cache-duration: "200 60s"
+    # The path names the patient; keep it out of the access log.
+    nginx.ingress.kubernetes.io/enable-access-log: "false"
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: beta.cbioportal.mskcc.org
+      http:
+        paths:
+          - path: /wsi(/|$)(alignments/patient/[A-Za-z0-9][A-Za-z0-9_-]*\.json)$
             pathType: ImplementationSpecific
             backend:
               service:
