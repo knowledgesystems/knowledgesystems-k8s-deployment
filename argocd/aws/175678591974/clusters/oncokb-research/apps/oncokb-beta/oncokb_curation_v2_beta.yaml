@@ -50,7 +50,6 @@ spec:
               value: https://beta.curation.oncokb.org
             - name: MYSQL_PORT
               value: "3306"
-            # Encrypts without verifying the RDS certificate, whose CA is not in the image's trust store.
             - name: MYSQL_TLS
               value: skip-verify
             # Shares the database (and login) with the old beta, oncokb_curation_beta.yaml. This app
