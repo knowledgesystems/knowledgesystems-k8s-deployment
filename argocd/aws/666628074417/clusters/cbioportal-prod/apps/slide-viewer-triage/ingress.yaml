@@ -53,7 +53,9 @@ spec:
         paths:
           # Keep the allowlist explicit: do not expose metrics, OpenAPI, or
           # any future application route through the public ingress.
-          - path: /wsi(/|$)(tiles(/.*)?|thumbnails(/.*)?)$
+          # alignments: a patient's precomputed slide alignments (opaque slide
+          # keys only), authorized against studyId like the pixel routes.
+          - path: /wsi(/|$)(tiles(/.*)?|thumbnails(/.*)?|alignments/patient/[A-Za-z0-9][A-Za-z0-9_-]*\.json)$
             pathType: ImplementationSpecific
             backend:
               service:
