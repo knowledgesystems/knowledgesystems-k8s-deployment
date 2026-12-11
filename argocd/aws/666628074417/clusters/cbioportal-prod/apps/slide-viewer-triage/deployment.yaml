@@ -116,6 +116,10 @@ spec:
               value: "061b20f2fddf3db4910340ff2be219ddbecfb1f1"
             - name: WSI_SERVING_CONTRACT_VERSION
               value: "wsi-serving-v6"
+            # Per-patient slide alignments, exported by pdm_databricks_pipelines
+            # wsi_tools/tools/wsi_alignment next to the thumbnails.
+            - name: WSI_ALIGNMENTS_URI
+              value: "s3://mskmind-bkt/wsi-alignments/v1"
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
