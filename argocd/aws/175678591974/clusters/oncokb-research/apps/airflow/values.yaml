@@ -82,9 +82,9 @@ airflow:
       host: "https://hooks.slack.com/services/"
     - id: oncokb_public_db_conn_id
       type: mysql
-      login: ${ONCOKB_DATABASE_USERNAME}
-      password: ${ONCOKB_DATABASE_PASSWORD}
-      host: ${ONCOKB_DATABASE_HOST}
+      login: ${ONCOKB_DATABASE_2_USERNAME}
+      password: ${ONCOKB_DATABASE_2_PASSWORD}
+      host: ${ONCOKB_DATABASE_2_HOST}
       port: 3306
       extra: |
         {"ssl_mode": "REQUIRED"}
@@ -125,18 +125,18 @@ airflow:
         {"ssl_mode": "REQUIRED"}
     - id: oncokb_public_db_readonly_conn_id
       type: "mysql"
-      login: ${ONCOKB_DATABASE_USERNAME}
-      password: ${ONCOKB_DATABASE_PASSWORD}
-      host: ${ONCOKB_DATABASE_HOST}
+      login: ${ONCOKB_DATABASE_2_USERNAME}
+      password: ${ONCOKB_DATABASE_2_PASSWORD}
+      host: ${ONCOKB_DATABASE_2_HOST}
       schema: oncokb_public
       port: 3306
       extra: |
         {"ssl_mode": "REQUIRED"}
     - id: oncokb_metrics_db_rw_conn_id
       type: "mysql"
-      login: ${ONCOKB_DATABASE_USERNAME}
-      password: ${ONCOKB_DATABASE_PASSWORD}
-      host: ${ONCOKB_DATABASE_HOST}
+      login: ${ONCOKB_DATABASE_2_USERNAME}
+      password: ${ONCOKB_DATABASE_2_PASSWORD}
+      host: ${ONCOKB_DATABASE_2_HOST}
       schema: oncokb_metrics
       port: 3306
       extra: |
@@ -150,18 +150,6 @@ airflow:
       kind: secret
       name: oncokb-slack
       key: PASSWORD
-    ONCOKB_DATABASE_USERNAME:
-      kind: secret
-      name: oncokb-db-public-rds-oncokb-user
-      key: DB_USERNAME
-    ONCOKB_DATABASE_PASSWORD:
-      kind: secret
-      name: oncokb-db-public-rds-oncokb-user
-      key: DB_PASSWORD
-    ONCOKB_DATABASE_HOST:
-      kind: secret
-      name: oncokb-db-public-rds-oncokb-user
-      key: DB_HOST
     ONCOKB_DATABASE_2_USERNAME:
       kind: secret
       name: oncokb-db-public-rds-2-oncokb-user
