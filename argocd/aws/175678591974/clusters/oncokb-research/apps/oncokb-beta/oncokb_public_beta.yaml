@@ -75,7 +75,7 @@ spec:
             - name: SENTRY_TRACES_SAMPLE_RATE
               value: ".2"
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:mysql://oncokb-public-db-2.cabgyoe4yt4e.us-east-1.rds.amazonaws.com:3306/oncokb_public_beta?sslMode=REQUIRED"
+              value: "${DB_URL}/oncokb_public_beta?sslMode=REQUIRED"
             - name: SPRING_DATASOURCE_USERNAME
               value: "${DB_USERNAME}"
             - name: SPRING_DATASOURCE_PASSWORD
@@ -98,7 +98,7 @@ spec:
             - secretRef:
                 name: redis-cluster-beta
             - secretRef:
-                name: oncokb-db-public-rds-oncokb-public
+                name: oncokb-db-public-rds-2-oncokb-public
           readinessProbe:
             httpGet:
               path: /
