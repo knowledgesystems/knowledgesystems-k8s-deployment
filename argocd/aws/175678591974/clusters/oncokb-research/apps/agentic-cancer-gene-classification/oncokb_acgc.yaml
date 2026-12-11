@@ -124,6 +124,15 @@ spec:
               value: "https://acgc.oncokb.org"
             - name: GOOGLE_CLIENT_ID
               value: "635615829896-fndd6v2mk8pi6ha4emjqi0opbvh461he.apps.googleusercontent.com"
+            # Google sign-in only: admits individual external emails outside ALLOWED_EMAIL_DOMAINS.
+            # Addresses stay in the acgc Secret and out of this public repo.
+            # Requires oncokb/agentic-cancer-gene-classification#197 (v0.4.11+); older images ignore it.
+            - name: ADDITIONAL_ALLOWED_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: acgc
+                  key: ALLOWED_EMAIL
+                  optional: true
           envFrom:
             - secretRef:
                 name: oncokb-db-public-rds-admin
