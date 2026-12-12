@@ -93,15 +93,14 @@ spec:
             - --app.name=genie-public-portal
             # connecting over dbcp
             - --dbconnector=dbcp
-            - --authenticate=oauth2
-            - --spring.security.oauth2.client.registration.google.clientId=$(GOOGLE_PLUS_CONSUMER_KEY)
-            - --spring.security.oauth2.client.registration.google.clientSecret=$(GOOGLE_PLUS_CONSUMER_SECRET)
-            - --spring.security.oauth2.client.provider.google.user-name-attribute=email
-            # show the login page instead of redirecting to Google, which signs the user straight back in after logout
-            - --security.force_redirect_on_one_idp=false
+            - --authenticate=saml
+            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.assertingparty.metadata-uri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/saml/descriptor
+            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.entity-id=cbioportal-genie-public-v6
+            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.signing.credentials[0].certificate-location=file:/cbioportal/local.crt
+            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.signing.credentials[0].private-key-location=file:/cbioportal/local.key
             - --security.cors.allowed-origins=*
             - --tomcat.catalina.scope=runtime
-            - --authorization=true
+            - --authorization=false
             - --db.user=$(DB_USER)
             - --db.password=$(DB_PASSWORD)
             - --spring.datasource.driver-class-name=com.mysql.jdbc.Driver
@@ -131,8 +130,6 @@ spec:
             - --survival.show_p_q_values_in_survival_type_table=false
             - --survival.min_group_threshold=6
             - --survival.initial_x_axis_limit=120
-            - --googleplus.consumer.key=$(GOOGLE_PLUS_CONSUMER_KEY)
-            - --googleplus.consumer.secret=$(GOOGLE_PLUS_CONSUMER_SECRET)
             - --bitly.url=$(BITLY_URL)
             - --bitly.access.token=$(BITLY_ACCESS_TOKEN)
             - --db.suppress_schema_version_mismatch_errors=true
@@ -143,10 +140,15 @@ spec:
             - --genomenexus.isoform_override_source=uniprot
             - --show.genomenexus.annotation_sources=mutation_assessor
             - --dat.unauth_users=anonymousUser
-            - --dat.method=uuid
-            - --dat.uuid.max_number_per_user=1
-            - --dat.ttl_seconds=2592000
-            - --dat.uuid.revoke_other_tokens=true
+            - --dat.method=oauth2
+            - --dat.oauth2.clientId=cbioportal-genie-public-api-v6
+            - --dat.oauth2.clientSecret=$(DAT_OAUTH2_CLIENT_SECRET)
+            - --dat.oauth2.accessTokenUri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/token
+            - --dat.oauth2.jwkUrl=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/certs
+            - --dat.oauth2.issuer=https://KEYCLOAK-HOST-TBD/realms/genie-public
+            - --dat.oauth2.userAuthorizationUri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/auth
+            - --dat.oauth2.redirectUri=https://genie.cbioportal.org/api/data-access-token/oauth2
+            - --dat.oauth2.jwtRolesPath=realm_access::roles
             # cache settings (currently redis)
             # redis session store settings (different from redis persistence cache)
             - --spring.session.store-type=redis
@@ -220,7 +222,7 @@ spec:
           livenessProbe:
             failureThreshold: 5
             httpGet:
-              path: /login.jsp
+              path: /api/health
               port: 8888
               scheme: HTTP
             initialDelaySeconds: 180
