@@ -101,6 +101,7 @@ spec:
             - --security.cors.allowed-origins=*
             - --tomcat.catalina.scope=runtime
             - --authorization=false
+            - --filter_groups_by_appname=false
             - --db.user=$(DB_USER)
             - --db.password=$(DB_PASSWORD)
             - --spring.datasource.driver-class-name=com.mysql.jdbc.Driver
