@@ -9,7 +9,6 @@ metadata:
 spec:
   tls:
     - hosts:
-      - www.oncokb.aws.mskcc.org
       - core.oncokb.aws.mskcc.org
       - germline-v2-core.oncokb.aws.mskcc.org
       - germline-v3-core.oncokb.aws.mskcc.org
@@ -19,16 +18,6 @@ spec:
       - airflow.oncokb.aws.mskcc.org
       - grafana.oncokb.aws.mskcc.org
   rules:
-    - host: "www.oncokb.aws.mskcc.org"
-      http:
-        paths:
-          - path: "/"
-            pathType: Prefix
-            backend:
-              service:
-                name: oncokb-public
-                port:
-                  number: 9095
     - host: "core.oncokb.aws.mskcc.org"
       http:
         paths:
