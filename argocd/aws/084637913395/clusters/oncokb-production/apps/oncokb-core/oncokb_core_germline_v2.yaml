@@ -35,7 +35,7 @@ spec:
             - secretRef:
                 name: oncokb-core-germline-v2
             - secretRef:
-                name: oncokb-db-msk-prod-rds
+                name: oncokb-db-msk-prod-rds-tls
             - secretRef:
                 name: oncokb-redis-cluster
           image: oncokb/oncokb:4.0.0-germline.10
@@ -47,7 +47,7 @@ spec:
             [
               "-Dapp.name=$(APP_NAME)",
               "-Djdbc.driverClassName=com.mysql.jdbc.Driver",
-              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_germline_v2?useUnicode=yes&characterEncoding=UTF-8&useSSL=false",
+              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_germline_v2?useUnicode=yes&characterEncoding=UTF-8&useSSL=true&requireSSL=true&verifyServerCertificate=false",
               "-Djdbc.username=$(DB_USERNAME)",
               "-Djdbc.password=$(DB_PASSWORD)",
               "-Dgenomenexus.api=https://www.genomenexus.org/",

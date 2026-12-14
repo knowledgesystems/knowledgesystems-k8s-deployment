@@ -32,16 +32,16 @@ spec:
             - secretRef:
                 name: oncokb-core-pub-data-2017
             - secretRef:
-                name: oncokb-db-msk-prod-rds
+                name: oncokb-db-msk-prod-rds-tls
             - secretRef:
                 name: oncokb-redis-cluster
-          image: oncokb/oncokb:pub-data-2017.alpha.0
+          image: oncokb/oncokb:pub-data-2017.alpha.1
           command: ["java"]
           args:
             [
               "-Dapp.name=$(APP_NAME)",
               "-Djdbc.driverClassName=com.mysql.jdbc.Driver",
-              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_pub_data_2017?useUnicode=yes&characterEncoding=UTF-8&useSSL=false",
+              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_pub_data_2017?useUnicode=yes&characterEncoding=UTF-8&useSSL=true&requireSSL=true&verifyServerCertificate=false",
               "-Djdbc.username=$(DB_USERNAME)",
               "-Djdbc.password=$(DB_PASSWORD)",
               "-Doncokb_transcript.token=$(ONCOKB_TRANSCRIPT_TOKEN)",

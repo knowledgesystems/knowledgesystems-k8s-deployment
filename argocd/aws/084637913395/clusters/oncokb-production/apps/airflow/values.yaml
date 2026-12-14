@@ -25,12 +25,13 @@ externalDatabase:
   # the database/schema to use
   database: oncokb_airflow_v2
   # Update database depending on cluster
-  host: oncokb-db.cowaia7vtltf.us-east-1.rds.amazonaws.com
+  host: oncokb-db-tls.cowaia7vtltf.us-east-1.rds.amazonaws.com
   port: 3306
-  userSecret: oncokb-db-msk-prod-rds
+  userSecret: oncokb-db-msk-prod-rds-tls
   userSecretKey: DB_USERNAME
-  passwordSecret: oncokb-db-msk-prod-rds
+  passwordSecret: oncokb-db-msk-prod-rds-tls
   passwordSecretKey: DB_PASSWORD
+  properties: "?ssl_mode=REQUIRED"
 
 scheduler:
   logCleanup:

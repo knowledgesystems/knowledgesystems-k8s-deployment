@@ -36,7 +36,7 @@ spec:
             - secretRef:
                 name: oncokb-core-germline-v3
             - secretRef:
-                name: oncokb-db-msk-prod-rds
+                name: oncokb-db-msk-prod-rds-tls
             - secretRef:
                 name: oncokb-redis-cluster
           image: mskcc/oncokb:6.8.0-germline-beta.2
@@ -48,7 +48,7 @@ spec:
             [
               "-Dapp.name=$(APP_NAME)",
               "-Djdbc.driverClassName=com.mysql.jdbc.Driver",
-              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_germline_v3?useUnicode=yes&characterEncoding=UTF-8&useSSL=false",
+              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_germline_v3?useUnicode=yes&characterEncoding=UTF-8&useSSL=true&requireSSL=true&verifyServerCertificate=false",
               "-Djdbc.username=$(DB_USERNAME)",
               "-Djdbc.password=$(DB_PASSWORD)",
               "-Doncokb_data.access_token=$(ONCOKBDEV_PRIVATE_ACCESS_TOKEN)",
