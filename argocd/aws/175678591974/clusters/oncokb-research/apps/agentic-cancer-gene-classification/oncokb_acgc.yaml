@@ -42,9 +42,13 @@ spec:
       # actually picked up (matches cell-explorer's identical setup).
       containers:
         - name: agentic-cancer-gene-classification
-          # Requires an image built after oncokb/agentic-cancer-gene-classification#198
-          # (MYSQL_SSL_CA support + baked-in RDS CA bundle), i.e. v0.4.12 or later.
-          image: oncokb/agentic-cancer-gene-classification:latest
+          # Pinned to 0.4.12: the first release with
+          # oncokb/agentic-cancer-gene-classification#198 (MYSQL_SSL_CA + RDS CA
+          # bundle) and the grants-connection TLS fix. It ships aiomysql 0.3.2 +
+          # PyMySQL 1.2.4, the exact versions the TLS test suite was verified
+          # passing on. Bump deliberately (e.g. to a release including #200's
+          # driver pins) rather than following :latest.
+          image: oncokb/agentic-cancer-gene-classification:0.4.12
           imagePullPolicy: Always
           ports:
             - name: http
