@@ -42,11 +42,8 @@ spec:
       # actually picked up (matches cell-explorer's identical setup).
       containers:
         - name: agentic-cancer-gene-classification
-          # The running image must be built after
-          # oncokb/agentic-cancer-gene-classification#198 (MYSQL_SSL_CA + baked-in
-          # RDS CA bundle) and #200 (aiomysql/PyMySQL pins). As of this change no
-          # version tag includes #200 (v0.4.12 predates it), so stay on :latest
-          # until a release >= v0.4.13 is published, then pin to it.
+          # Requires an image built after oncokb/agentic-cancer-gene-classification#198
+          # (MYSQL_SSL_CA support + baked-in RDS CA bundle), i.e. v0.4.12 or later.
           image: oncokb/agentic-cancer-gene-classification:latest
           imagePullPolicy: Always
           ports:
@@ -111,13 +108,12 @@ spec:
               value: "true"
             - name: DATADOG_METRICS_NAMESPACE
               value: "acgc"
-            # DB_URL is overridden here (explicit env wins over envFrom) to point
-            # ACGC alone at the TLS-enforcing oncokb-public-db-2 instance; the
-            # shared oncokb-db-public-rds-admin secret still supplies
-            # DB_USERNAME/DB_PASSWORD (same creds) and its own DB_URL stays on
-            # the old instance for airflow/keycloak. The app reads only
-            # host:port from DB_URL, so no query string. MYSQL_DATABASE is set
-            # separately since a JDBC URL identifies a server, not a database.
+            # DB_USERNAME/DB_PASSWORD come from oncokb-db-public-rds-2-admin
+            # (envFrom below, same secret airflow/keycloak use). DB_URL is set
+            # explicitly (explicit env wins over envFrom) so the host is
+            # deterministic: the TLS-enforcing oncokb-public-db-2 instance.
+            # ACGC parses only host:port from DB_URL and selects the database
+            # via MYSQL_DATABASE.
             - name: DB_URL
               value: "jdbc:mysql://oncokb-public-db-2.cabgyoe4yt4e.us-east-1.rds.amazonaws.com:3306/acgc"
             - name: MYSQL_DATABASE
@@ -149,7 +145,7 @@ spec:
                   optional: true
           envFrom:
             - secretRef:
-                name: oncokb-db-public-rds-admin
+                name: oncokb-db-public-rds-2-admin
             - secretRef:
                 name: redis-cluster
             - secretRef:
