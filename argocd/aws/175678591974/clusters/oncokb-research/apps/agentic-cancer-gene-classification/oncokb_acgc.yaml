@@ -42,7 +42,13 @@ spec:
       # actually picked up (matches cell-explorer's identical setup).
       containers:
         - name: agentic-cancer-gene-classification
-          image: oncokb/agentic-cancer-gene-classification:latest
+          # Pinned to 0.4.12: the first release with
+          # oncokb/agentic-cancer-gene-classification#198 (MYSQL_SSL_CA + RDS CA
+          # bundle) and the grants-connection TLS fix. It ships aiomysql 0.3.2 +
+          # PyMySQL 1.2.4, the exact versions the TLS test suite was verified
+          # passing on. Bump deliberately (e.g. to a release including #200's
+          # driver pins) rather than following :latest.
+          image: oncokb/agentic-cancer-gene-classification:0.4.12
           imagePullPolicy: Always
           ports:
             - name: http
@@ -106,12 +112,29 @@ spec:
               value: "true"
             - name: DATADOG_METRICS_NAMESPACE
               value: "acgc"
-            # oncokb-db-public-rds-admin supplies DB_URL/DB_USERNAME/DB_PASSWORD
-            # (the shared RDS instance's admin credentials); the app parses
-            # DB_URL directly. MYSQL_DATABASE isn't part of that secret since
-            # a JDBC URL identifies a server, not a specific database.
+            # DB_URL comes from the acgc Secret's DB_CONNECTION_STRING key; this
+            # explicit env entry wins over the DB_URL that envFrom would supply
+            # from oncokb-db-public-rds-2-admin. Not optional: a missing key
+            # fails the pod (CreateContainerConfigError) instead of silently
+            # falling back. Expected format: jdbc:mysql://<rds endpoint>:3306/acgc
+            # with NO credentials in the URL — DB_USERNAME/DB_PASSWORD still
+            # come from oncokb-db-public-rds-2-admin (envFrom below, same secret
+            # airflow/keycloak use). v0.4.12 reads only host:port from DB_URL
+            # and selects the database via MYSQL_DATABASE. Images including
+            # oncokb/agentic-cancer-gene-classification#201 also accept a
+            # ?sslMode=VERIFY_IDENTITY query, but any unsupported option aborts
+            # startup.
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: acgc
+                  key: DB_CONNECTION_STRING
             - name: MYSQL_DATABASE
               value: "acgc"
+            # RDS global CA bundle baked into the image (oncokb/agentic-cancer-gene-classification#198):
+            # enables verified TLS (cert + hostname checks) and refuses plaintext.
+            - name: MYSQL_SSL_CA
+              value: "/app/certs/rds-global-bundle.pem"
             # redis-cluster supplies REDIS_PASSWORD (reused, same as
             # oncokb-curation's own dedicated Redis instance) — no Sentinel,
             # plain master/replica, so REDIS_URL just points at the master.
@@ -135,7 +158,7 @@ spec:
                   optional: true
           envFrom:
             - secretRef:
-                name: oncokb-db-public-rds-admin
+                name: oncokb-db-public-rds-2-admin
             - secretRef:
                 name: redis-cluster
             - secretRef:
