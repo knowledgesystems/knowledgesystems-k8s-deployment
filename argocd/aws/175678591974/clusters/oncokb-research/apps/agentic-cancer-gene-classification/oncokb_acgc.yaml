@@ -42,6 +42,11 @@ spec:
       # actually picked up (matches cell-explorer's identical setup).
       containers:
         - name: agentic-cancer-gene-classification
+          # The running image must be built after
+          # oncokb/agentic-cancer-gene-classification#198 (MYSQL_SSL_CA + baked-in
+          # RDS CA bundle) and #200 (aiomysql/PyMySQL pins). As of this change no
+          # version tag includes #200 (v0.4.12 predates it), so stay on :latest
+          # until a release >= v0.4.13 is published, then pin to it.
           image: oncokb/agentic-cancer-gene-classification:latest
           imagePullPolicy: Always
           ports:
@@ -106,12 +111,21 @@ spec:
               value: "true"
             - name: DATADOG_METRICS_NAMESPACE
               value: "acgc"
-            # oncokb-db-public-rds-admin supplies DB_URL/DB_USERNAME/DB_PASSWORD
-            # (the shared RDS instance's admin credentials); the app parses
-            # DB_URL directly. MYSQL_DATABASE isn't part of that secret since
-            # a JDBC URL identifies a server, not a specific database.
+            # DB_URL is overridden here (explicit env wins over envFrom) to point
+            # ACGC alone at the TLS-enforcing oncokb-public-db-2 instance; the
+            # shared oncokb-db-public-rds-admin secret still supplies
+            # DB_USERNAME/DB_PASSWORD (same creds) and its own DB_URL stays on
+            # the old instance for airflow/keycloak. The app reads only
+            # host:port from DB_URL, so no query string. MYSQL_DATABASE is set
+            # separately since a JDBC URL identifies a server, not a database.
+            - name: DB_URL
+              value: "jdbc:mysql://oncokb-public-db-2.cabgyoe4yt4e.us-east-1.rds.amazonaws.com:3306/acgc"
             - name: MYSQL_DATABASE
               value: "acgc"
+            # RDS global CA bundle baked into the image (oncokb/agentic-cancer-gene-classification#198):
+            # enables verified TLS (cert + hostname checks) and refuses plaintext.
+            - name: MYSQL_SSL_CA
+              value: "/app/certs/rds-global-bundle.pem"
             # redis-cluster supplies REDIS_PASSWORD (reused, same as
             # oncokb-curation's own dedicated Redis instance) — no Sentinel,
             # plain master/replica, so REDIS_URL just points at the master.
