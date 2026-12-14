@@ -34,7 +34,7 @@ spec:
                 name: oncokb-db-msk-prod-rds-tls
             - secretRef:
                 name: oncokb-redis-cluster
-          image: oncokb/oncokb:1.4.10-tls
+          image: oncokb/oncokb:1.4.10-tls.1
           command: ["java"]
           args:
             [
