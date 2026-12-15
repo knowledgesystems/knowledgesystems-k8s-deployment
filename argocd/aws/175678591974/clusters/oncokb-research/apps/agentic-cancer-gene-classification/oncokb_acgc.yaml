@@ -42,11 +42,15 @@ spec:
       # actually picked up (matches cell-explorer's identical setup).
       containers:
         - name: agentic-cancer-gene-classification
-          # Pinned to 0.4.13: the first release that reads TLS from DB_URL's
-          # sslMode (oncokb/agentic-cancer-gene-classification#201), which DB_URL
-          # below relies on. It pins aiomysql 0.3.2 + PyMySQL 1.2.3 (#200). Bump
-          # deliberately rather than following :latest.
-          image: oncokb/agentic-cancer-gene-classification:0.4.13
+          # Tracks :latest on purpose. Docker Hub's :latest moves only when an app
+          # GitHub release is published, and the creds-refresher CronJob restarts
+          # this deployment every 6h, so a new release goes live at the next
+          # restart without a PR or Sync.
+          # Needs v0.4.13 or later: TLS comes from DB_URL's sslMode (below).
+          # To roll back, pin a version here. Going back to 0.4.12 also requires
+          # restoring MYSQL_SSL_CA=/app/certs/rds-global-bundle.pem, because
+          # 0.4.12 ignores sslMode.
+          image: oncokb/agentic-cancer-gene-classification:latest
           imagePullPolicy: Always
           ports:
             - name: http
