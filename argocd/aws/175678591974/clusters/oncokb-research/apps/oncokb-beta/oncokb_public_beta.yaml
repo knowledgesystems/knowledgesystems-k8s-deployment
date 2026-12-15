@@ -44,8 +44,8 @@ spec:
             - name: APPLICATION_MCPGATEWAYSECRET
               valueFrom:
                 secretKeyRef:
-                  name: oncokb-mcp-gateway-secret
-                  key: secret
+                  name: oncokb-mcp
+                  key: MCP_GATEWAY_SECRET
             - name: APPLICATION_REDIS_ENABLED
               value: "false"
             - name: APPLICATION_REDIS_TYPE

@@ -37,8 +37,8 @@ spec:
             - name: MCP_GATEWAY_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: oncokb-mcp-gateway-secret
-                  key: secret
+                  name: oncokb-mcp
+                  key: MCP_GATEWAY_SECRET
           envFrom:
             - secretRef:
                 name: oncokb-core-beta
