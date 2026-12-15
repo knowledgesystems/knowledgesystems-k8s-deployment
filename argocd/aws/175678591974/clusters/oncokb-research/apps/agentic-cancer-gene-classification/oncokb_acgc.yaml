@@ -119,10 +119,11 @@ spec:
             # with NO credentials in the URL (they abort startup):
             # DB_USERNAME/DB_PASSWORD still come from oncokb-db-public-rds-2-admin
             # (envFrom below, same secret airflow/keycloak use).
-            # sslMode is the ONLY thing turning on TLS (cert + hostname checks,
-            # using the RDS CA bundle baked into the image), so never drop it from
-            # the Secret. Unsupported URL options abort startup. The app takes only
-            # host, port and options from the URL; MYSQL_DATABASE selects the database.
+            # This manifest does not set MYSQL_SSL_CA, so TLS (cert + hostname
+            # checks, using the RDS CA bundle baked into the image) depends on
+            # sslMode here: keep it in the Secret. Unsupported URL options abort
+            # startup. The app takes only host, port and options from the URL;
+            # MYSQL_DATABASE selects the database.
             - name: DB_URL
               valueFrom:
                 secretKeyRef:
