@@ -1,0 +1,71 @@
+# Trial: keeps a copy of the hub's import in Java cBioPortal's v7 schema
+# (`cbioportal-rewrite-test java-v7-to-go java-schema write`), so a Java
+# cBioPortal could serve the same import as the hub. Each run writes only
+# the studies the hub imported since the last run and deletes the ones it
+# removed; with nothing new it ends in about a second. The first run copies
+# all of datahub. A run that stops partway leaves its studies without an
+# import time, so the next run writes them again.
+#
+# Not run 14:00-16:59 UTC, the busiest hours on the shared ClickHouse service.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cbioportal-hub-java-schema
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: cbioportal-hub
+spec:
+  schedule: "*/30 0-13,17-23 * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      # The first run copies all of datahub.
+      activeDeadlineSeconds: 14400
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          annotations:
+            karpenter.sh/do-not-disrupt: "true"
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+          containers:
+            - name: write
+              image: cbioportal/cbioportal-go:latest
+              imagePullPolicy: Always
+              command: ["/usr/local/bin/cbioportal-rewrite-test", "java-v7-to-go", "java-schema", "write"]
+              args:
+                - --url=$(CLICKHOUSE_URL)
+                - --db=$(HUB_DB)
+                - --raw-db=$(HUB_RAW_DB)
+                - --ref-db=$(HUB_REF_DB)
+                - --java-db=$(JAVA_DB)
+              env:
+                # Tags the writer's queries in ClickHouse's system.query_log.
+                - name: CLICKHOUSE_LOG_COMMENT
+                  value: hub-java-schema
+              # CLICKHOUSE_URL, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, and the
+              # database names: HUB_DB, HUB_RAW_DB, HUB_REF_DB (read) and
+              # JAVA_DB (written).
+              envFrom:
+                - secretRef:
+                    name: clickhouse-go-import
+                - secretRef:
+                    name: cbioportal-hub-java-schema
+              # All the work runs in ClickHouse; the writer only sends SQL.
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+          nodeSelector:
+            workload-class: x86-general

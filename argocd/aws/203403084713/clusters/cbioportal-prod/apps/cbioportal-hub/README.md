@@ -17,6 +17,7 @@ cbioportal-go's
 | `PodDisruptionBudget cbioportal-go-hub` | Keeps one pod serving through node drains. |
 | `Ingress cbioportal-hub-ingress` | Traefik + cert-manager TLS for hub.cbioportal.org. |
 | `CronJob cbioportal-hub-master-sync` | Every minute, `cbioportal-ops hub sync-master`: imports what changed on datahub's `master` since the last imported commit (see below). |
+| `CronJob cbioportal-hub-java-schema` | Trial. Every 30 minutes outside 14:00-16:59 UTC, `cbioportal-rewrite-test java-v7-to-go java-schema write`: keeps a copy of the hub's import in Java cBioPortal's v7 schema, rewriting only the studies imported since the last run. The database names are in the Secret `cbioportal-hub-java-schema`. |
 | `CronJob cbioportal-hub-preview-gc` | Daily, `cbioportal-ops hub gc`: drops the databases of PR previews whose PR is closed or unlabelled. |
 | `CronJob datahub-weekly-validation`, `PersistentVolumeClaim datahub-weekly-validation` | Sundays, `cbioportal-ops hub validate-all`: validates every study on datahub's `master` and posts a "Weekly study validation" check on that commit (see [Weekly validation](#weekly-validation)). |
 | `ApplicationSet datahub-pr-import-set` (`apps/argocd/`) | One `datahub-import-<PR#>` Application per `preview`-labelled PR, rendering `import-job-helm/`: the preview's API (`Deployment`, `Service`, `Ingress datahub-pr-<N>`), an import Job per PR commit, and a PostDelete hook that drops the preview's databases. |
