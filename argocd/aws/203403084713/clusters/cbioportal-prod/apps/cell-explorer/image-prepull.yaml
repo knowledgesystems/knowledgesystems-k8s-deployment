@@ -30,7 +30,7 @@ spec:
       terminationGracePeriodSeconds: 1
       containers:
         - name: hold
-          image: ghcr.io/cbioportal/cell-explorer-py:sha-95d31be@sha256:c4c3c47d7de829f691ed13d26be58334f29aea267c278370e6bada11e9229fab
+          image: ghcr.io/cbioportal/cell-explorer-py:sha-516ce11@sha256:a014c8b12e749cae5d443de08d413467f1b8f4332f877a52bfaa879aef0d4507
           imagePullPolicy: IfNotPresent
           # Override the app CMD (migrations + uvicorn): never touch the SQLite volume.
           command: ["sleep", "infinity"]
