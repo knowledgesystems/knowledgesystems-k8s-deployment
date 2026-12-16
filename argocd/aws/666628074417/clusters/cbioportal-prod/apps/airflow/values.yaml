@@ -184,6 +184,9 @@ secret:
   - envName: AIRFLOW_CONN_SLACK_DEFAULT
     secretKey: AIRFLOW_CONN_SLACK_DEFAULT
     secretName: airflow-slack-default-uri
+  - envName: AIRFLOW_CONN_DATABRICKS_DEFAULT
+    secretKey: AIRFLOW_CONN_DATABRICKS_DEFAULT
+    secretName: airflow-databricks-conn
 
 webserver:
   startupProbe:
