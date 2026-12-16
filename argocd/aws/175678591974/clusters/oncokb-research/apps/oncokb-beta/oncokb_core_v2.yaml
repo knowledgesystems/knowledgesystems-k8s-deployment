@@ -1,106 +1,107 @@
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: oncokb-core-v2
-  labels:
-    run: oncokb-core-v2
-    tags.datadoghq.com/env: eks-test-oncokb
-    tags.datadoghq.com/service: oncokb-core-v2
-    tags.datadoghq.com/version: "v0.0.1"
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      run: oncokb-core-v2
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-  template:
-    metadata:
-      labels:
-        run: oncokb-core-v2
-        tags.datadoghq.com/env: eks-test-oncokb
-        tags.datadoghq.com/service: oncokb-core-v2
-        tags.datadoghq.com/version: "v0.0.1"
-        admission.datadoghq.com/enabled: "true"
-    spec:
-      imagePullSecrets:
-        - name: oncokb-dockerhub-creds
-      containers:
-        - name: oncokb-core-v2
-          image: mskcc/oncokb-core-v2@sha256:e14ac69e88713579dcecf4964f2ba785d384a8e31518918bd1071ef1c2885e44
-          imagePullPolicy: Always
-          ports:
-            - name: http
-              containerPort: 8080
-              protocol: TCP
-          env:
-            - name: DD_ENV
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.labels['tags.datadoghq.com/env']
-            - name: DD_SERVICE
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.labels['tags.datadoghq.com/service']
-            - name: DD_VERSION
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.labels['tags.datadoghq.com/version']
-            - name: DD_PROFILING_ENABLED
-              value: "true"
-            - name: DD_LOGS_INJECTION
-              value: "true"
-            - name: DD_DBM_PROPAGATION_MODE
-              value: "full"
-            - name: DD_PROFILING_EXECUTION_TRACE_ENABLED
-              value: "true"
-            - name: VEP_THREADS
-              value: "8"
-          envFrom:
-            - secretRef:
-                name: oncokb-core-v2
-          readinessProbe:
-            tcpSocket:
-              port: http
-            initialDelaySeconds: 15
-            timeoutSeconds: 5
-            periodSeconds: 15
-            failureThreshold: 12
-          livenessProbe:
-            tcpSocket:
-              port: http
-            initialDelaySeconds: 120
-            timeoutSeconds: 5
-            periodSeconds: 20
-            failureThreshold: 6
-          securityContext: {}
-          terminationMessagePath: /dev/termination-log
-          terminationMessagePolicy: File
-      restartPolicy: Always
-      dnsPolicy: ClusterFirst
-      terminationGracePeriodSeconds: 30
-      tolerations:
-        - key: "workload"
-          operator: "Equal"
-          value: "test"
-          effect: "NoSchedule"
-      nodeSelector:
-        workload: test
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: oncokb-core-v2
-  labels:
-    run: oncokb-core-v2
-spec:
-  type: ClusterIP
-  selector:
-    run: oncokb-core-v2
-  ports:
-    - name: http
-      port: 8080
-      targetPort: http
-      protocol: TCP
+# Not deployed; kept for reference.
+# apiVersion: apps/v1
+# kind: Deployment
+# metadata:
+#   name: oncokb-core-v2
+#   labels:
+#     run: oncokb-core-v2
+#     tags.datadoghq.com/env: eks-test-oncokb
+#     tags.datadoghq.com/service: oncokb-core-v2
+#     tags.datadoghq.com/version: "v0.0.1"
+# spec:
+#   replicas: 1
+#   selector:
+#     matchLabels:
+#       run: oncokb-core-v2
+#   strategy:
+#     type: RollingUpdate
+#     rollingUpdate:
+#       maxUnavailable: 0
+#   template:
+#     metadata:
+#       labels:
+#         run: oncokb-core-v2
+#         tags.datadoghq.com/env: eks-test-oncokb
+#         tags.datadoghq.com/service: oncokb-core-v2
+#         tags.datadoghq.com/version: "v0.0.1"
+#         admission.datadoghq.com/enabled: "true"
+#     spec:
+#       imagePullSecrets:
+#         - name: oncokb-dockerhub-creds
+#       containers:
+#         - name: oncokb-core-v2
+#           image: mskcc/oncokb-core-v2@sha256:e14ac69e88713579dcecf4964f2ba785d384a8e31518918bd1071ef1c2885e44
+#           imagePullPolicy: Always
+#           ports:
+#             - name: http
+#               containerPort: 8080
+#               protocol: TCP
+#           env:
+#             - name: DD_ENV
+#               valueFrom:
+#                 fieldRef:
+#                   fieldPath: metadata.labels['tags.datadoghq.com/env']
+#             - name: DD_SERVICE
+#               valueFrom:
+#                 fieldRef:
+#                   fieldPath: metadata.labels['tags.datadoghq.com/service']
+#             - name: DD_VERSION
+#               valueFrom:
+#                 fieldRef:
+#                   fieldPath: metadata.labels['tags.datadoghq.com/version']
+#             - name: DD_PROFILING_ENABLED
+#               value: "true"
+#             - name: DD_LOGS_INJECTION
+#               value: "true"
+#             - name: DD_DBM_PROPAGATION_MODE
+#               value: "full"
+#             - name: DD_PROFILING_EXECUTION_TRACE_ENABLED
+#               value: "true"
+#             - name: VEP_THREADS
+#               value: "8"
+#           envFrom:
+#             - secretRef:
+#                 name: oncokb-core-v2
+#           readinessProbe:
+#             tcpSocket:
+#               port: http
+#             initialDelaySeconds: 15
+#             timeoutSeconds: 5
+#             periodSeconds: 15
+#             failureThreshold: 12
+#           livenessProbe:
+#             tcpSocket:
+#               port: http
+#             initialDelaySeconds: 120
+#             timeoutSeconds: 5
+#             periodSeconds: 20
+#             failureThreshold: 6
+#           securityContext: {}
+#           terminationMessagePath: /dev/termination-log
+#           terminationMessagePolicy: File
+#       restartPolicy: Always
+#       dnsPolicy: ClusterFirst
+#       terminationGracePeriodSeconds: 30
+#       tolerations:
+#         - key: "workload"
+#           operator: "Equal"
+#           value: "test"
+#           effect: "NoSchedule"
+#       nodeSelector:
+#         workload: test
+# ---
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: oncokb-core-v2
+#   labels:
+#     run: oncokb-core-v2
+# spec:
+#   type: ClusterIP
+#   selector:
+#     run: oncokb-core-v2
+#   ports:
+#     - name: http
+#       port: 8080
+#       targetPort: http
+#       protocol: TCP

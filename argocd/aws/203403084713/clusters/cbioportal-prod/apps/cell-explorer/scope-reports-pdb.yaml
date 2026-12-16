@@ -1,0 +1,11 @@
+# Keep one scope-reports pod serving while a node is drained (spot interruption, node upgrade).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: scope-reports
+  namespace: cell-explorer
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: scope-reports

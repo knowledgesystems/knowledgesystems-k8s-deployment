@@ -1,9 +1,23 @@
+// Engineers reach this account through two different roles: mskEngineerUser
+// (PingFed SAML) and the IAM Identity Center "mskEngineer" permission-set role.
+// The Identity Center role name ends in a generated suffix, so it is looked up
+// instead of hard-coded; a re-provisioned permission set is picked up on the
+// next apply.
+data "aws_iam_roles" "engineer" {
+  name_regex = "^mskEngineerUser$|^AWSReservedSSO_mskEngineer_.*"
+}
+
+locals {
+  engineer_role_arns = sort(tolist(data.aws_iam_roles.engineer.arns))
+}
+
 module "mskscope_portal_bucket" {
-  source = "git@github.com:MSK-Staging/terraform-aws-hyc-akamai-s3-website.git?ref=0.2.0"
+  source           = "git@github.com:MSK-Staging/terraform-aws-hyc-akamai-s3-website.git?ref=0.2.0"
   bucket_prefix    = var.bucket_prefix
   tags             = var.tags
-  org_readers      = var.org_readers
-  org_writers      = var.org_writers
+  org_readers      = concat([for arn in local.engineer_role_arns : { arn = arn }], var.org_readers)
+  org_writers      = concat(local.engineer_role_arns, var.org_writers)
+  akamai_user_arns = var.akamai_user_arns
   force_destroy    = var.force_destroy
 }
 

@@ -18,6 +18,7 @@ cbioportal-go's
 | `Ingress cbioportal-hub-ingress` | Traefik + cert-manager TLS for hub.cbioportal.org. |
 | `CronJob cbioportal-hub-master-sync` | Every minute, `cbioportal-ops hub sync-master`: imports what changed on datahub's `master` since the last imported commit (see below). |
 | `CronJob cbioportal-hub-preview-gc` | Daily, `cbioportal-ops hub gc`: drops the databases of PR previews whose PR is closed or unlabelled. |
+| `CronJob datahub-weekly-validation`, `PersistentVolumeClaim datahub-weekly-validation` | Sundays, `cbioportal-ops hub validate-all`: validates every study on datahub's `master` and posts a "Weekly study validation" check on that commit (see [Weekly validation](#weekly-validation)). |
 | `ApplicationSet datahub-pr-import-set` (`apps/argocd/`) | One `datahub-import-<PR#>` Application per `preview`-labelled PR, rendering `import-job-helm/`: the preview's API (`Deployment`, `Service`, `Ingress datahub-pr-<N>`), an import Job per PR commit, and a PostDelete hook that drops the preview's databases. |
 
 ## Databases
@@ -95,6 +96,32 @@ PR template does nothing.
 
 Closing the PR or removing the label deletes the Application; its PostDelete
 hook (`cbioportal-ops hub teardown <N>`) drops the preview's databases.
+
+## Weekly validation
+
+Every Sunday at 04:00 UTC, `datahub-weekly-validation` checks every study on
+datahub's `master` with cbioportal-go's study validator. It uses the same
+inputs as datahub's pull request check (the study's files and
+`.circleci/portalinfo`), so it also catches studies broken by a change to the
+reference data or to the validator. It posts a "Weekly study validation"
+check on `master`'s newest commit, which fails when a study has errors and
+lists them. A study whose files could not be downloaded counts as not
+validated. The job itself fails only when it could not run at all.
+
+- **Volume.** datahub's large files (Git LFS, about 130 GB) stay on the
+  200 GiB `datahub-weekly-validation` volume, so each run downloads only the
+  files that changed. The first run downloads everything, which takes about an
+  hour. Files removed from datahub are deleted from the volume after each run.
+  The text and HTML reports of the last four runs are under
+  `/data/reports/<date>/`.
+- **Zone.** The EBS volume lives in one availability zone, the zone of the
+  first node that mounts it. The job runs on Karpenter's `x86-general`
+  on-demand pool, which starts a node in the volume's zone when it has none
+  there. The `cbio-dev` node group is not used: it is spot and spread over
+  zones, so a run could wait there for a node in the right zone.
+- **Run it now:** `kubectl -n default create job --from=cronjob/datahub-weekly-validation datahub-weekly-validation-manual`
+- **Reports:** mount the volume in a pod, or read the job's log, which lists
+  each study's errors and warnings.
 
 ## GitHub status integration (`hub-preview-bot`)
 

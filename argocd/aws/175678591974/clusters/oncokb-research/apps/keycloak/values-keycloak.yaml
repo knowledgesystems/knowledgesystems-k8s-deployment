@@ -73,12 +73,12 @@ extraEnv: |
   - name: KC_DB_USERNAME
     valueFrom:
       secretKeyRef:
-        name: oncokb-db-public-rds-admin
+        name: oncokb-db-public-rds-2-admin
         key: DB_USERNAME
   - name: KC_DB_PASSWORD
     valueFrom:
       secretKeyRef:
-        name: oncokb-db-public-rds-admin
+        name: oncokb-db-public-rds-2-admin
         key: DB_PASSWORD
   - name: KC_HOSTNAME
     value: keycloak.oncokb.org

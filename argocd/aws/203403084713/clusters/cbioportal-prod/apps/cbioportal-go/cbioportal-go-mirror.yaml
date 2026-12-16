@@ -91,7 +91,7 @@ spec:
                 sizeLimit: 1Gi
           initContainers:
             - name: mirror
-              image: cbioportal/cbioportal-go:latest
+              image: cbioportal/cbioportal-go:0.4.0
               imagePullPolicy: Always
               command: ["/app/deploy/mirror-prod.sh"]
               securityContext:

@@ -1,0 +1,51 @@
+# Kubernetes Ingresses in argocd/aws/203403084713/clusters/cbioportal-prod that predate
+# the move to Traefik IngressRoutes. New Ingresses are rejected by
+# .github/scripts/validate_ingress_routes.py; remove an entry when its Ingress is
+# migrated. Format: <path relative to the cluster dir>::<metadata.name>
+apps/cbioagent-beta/ingress-sandbox.yaml::cbioagent-beta-sandbox-ingress
+apps/cbioagent-beta/ingress.yaml::cbioagent-beta-ingress
+apps/cbioagent/ingress.yaml::cbioagent-ingress
+apps/cbioagent/mcp-ingress.yaml::mcp-cbioportal-db-ingress
+apps/cbioagent/mcp-ingress.yaml::mcp-cbioportal-db-mcp-apps-ingress
+apps/cbioagent/mcp-ingress.yaml::mcp-cbioportal-ingress
+apps/cbioagent/mcp-ingress.yaml::mcp-cbioportal-root-redirect-ingress
+apps/cbioportal-api/cbioportal-api-ingress.yaml::cbioportal-api-ingress
+apps/cbioportal-go-preview/chart/templates/deployment.yaml::{{
+apps/cbioportal-go/cbioportal-go-ingress.yaml::cbioportal-go-ingress
+apps/cbioportal-hub/cbioportal-hub-ingress.yaml::cbioportal-hub-ingress
+apps/cbioportal-hub/import-job-helm/templates/deployment.yaml::{{
+apps/cbioportal-ingress-redirects/acc-redirect.yaml::acc-ingress
+apps/cbioportal-ingress-redirects/cbioportal-beta-redirect-ingress.yaml::cbioportal-beta-redirect-ingress
+apps/cbioportal-ingress-redirects/cbioportal-oncokb-redirect-ingress.yaml::cbioportal-oncokb-redirect-ingress
+apps/cbioportal-ingress-redirects/cbioportal-oncotree-redirect-ingress.yaml::cbioportal-oncotree-redirect-ingress
+apps/cbioportal-ingress-redirects/cbioportal-triage-redirect-ingress.yaml::cbioportal-triage-redirect-ingress
+apps/cbioportal-ingress-redirects/gdac-portal-redirect-ingress.yaml::gdac-portal-redirect-ingress
+apps/cbioportal-ingress-redirects/genie-forwarding-ingress.yaml::genie-forwarding-ingress
+apps/cbioportal-ingress-redirects/genie-private-ingress.yaml::genie-private-ingress
+apps/cbioportal-ingress-redirects/glioma-ingress.yaml::glioma-ingress
+apps/cbioportal-ingress-redirects/immunotherapy-ingress.yaml::immunotherapy-ingress
+apps/cbioportal-ingress-redirects/kras-ingress.yaml::kras-ingress
+apps/cbioportal-ingress-redirects/mskcc-ingress.yaml::mskcc-ingress
+apps/cbioportal-ingress-redirects/pancanatlas-ingress.yaml::pancanatlas-ingress
+apps/cbioportal-ingress-redirects/pdx-ingress.yaml::pdx-ingress
+apps/cbioportal-ingress-redirects/poetic-ingress.yaml::poetic-ingress
+apps/cbioportal-ingress-redirects/private-ingress.yaml::private-ingress
+apps/cbioportal-ingress-redirects/prostate-ingress.yaml::prostate-ingress
+apps/cbioportal-ingress-redirects/public-portal-redirect-ingress.yaml::public-portal-redirect-ingress
+apps/cbioportal-ingress-redirects/sclc-ingress.yaml::sclc-ingress
+apps/cbioportal-ingress-redirects/su2c-ingress.yaml::su2c-ingress
+apps/cbioportal-ingress-redirects/target-ingress.yaml::target-ingress
+apps/cbioportal-session-service/ingress.yml::cbioportal-session-service-ingress
+apps/cbioportal-v7/ingress.yaml::public-v7-ingress
+apps/cbioportal/cbio-ingress.yml::cbioportal-ingress
+apps/cbioportal/containerized-ingress.yml::containerized-ingress
+apps/cbioportal/genie-ingress.yml::genie-ingress
+apps/cell-explorer/ingress.yaml::cell-explorer-ingress
+apps/cell-explorer/mcp-ingress.yaml::cell-explorer-mcp-ingress
+apps/cell-explorer/scope-reports-ingress.yaml::scope-reports-ingress
+apps/curation-dashboard/ingress.yaml::curation-dashboard-ingress
+apps/genome-nexus/ingress.yaml::gn-ingress
+apps/k8s-cost-dashboard/ingress.yaml::k8s-cost-dashboard-ingress
+apps/keycloak/keycloak-ingress.yaml::keycloak-ingress
+apps/paladin-ui/mosaic-ingress.yml::mosaic-ingress
+apps/vibe-vep/ingress.yaml::vibe-vep-ingress

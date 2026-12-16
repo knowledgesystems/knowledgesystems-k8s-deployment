@@ -31,7 +31,7 @@ spec:
     spec:
       containers:
         - name: oncokb-public
-          image: mskcc/oncokb-public:6.36.5
+          image: mskcc/oncokb-public:6.36.6
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: prod
@@ -121,7 +121,7 @@ spec:
             - secretRef:
                 name: redis-cluster
             - secretRef:
-                name: oncokb-db-public-rds-oncokb-public
+                name: oncokb-db-public-rds-2-oncokb-public
             - secretRef:
                 name: oncokb-sendgrid
           readinessProbe:

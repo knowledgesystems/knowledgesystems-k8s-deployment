@@ -66,7 +66,7 @@ spec:
             - secretRef:
                 name: oncokb-curation-beta
             - secretRef:
-                name: oncokb-db-public-rds-oncokb-transcript
+                name: oncokb-db-public-rds-2-oncokb-transcript
             - secretRef:
                 name: oncokb-curation-redis
           readinessProbe:

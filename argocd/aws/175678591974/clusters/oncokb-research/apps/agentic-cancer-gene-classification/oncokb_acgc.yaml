@@ -42,6 +42,14 @@ spec:
       # actually picked up (matches cell-explorer's identical setup).
       containers:
         - name: agentic-cancer-gene-classification
+          # Tracks :latest on purpose. Docker Hub's :latest moves only when an app
+          # GitHub release is published, and the creds-refresher CronJob restarts
+          # this deployment every 6h, so a new release goes live at the next
+          # restart without a PR or Sync.
+          # Needs v0.4.13 or later: TLS comes from DB_URL's sslMode (below).
+          # To roll back, pin a version here. Going back to 0.4.12 also requires
+          # restoring MYSQL_SSL_CA=/app/certs/rds-global-bundle.pem, because
+          # 0.4.12 ignores sslMode.
           image: oncokb/agentic-cancer-gene-classification:latest
           imagePullPolicy: Always
           ports:
@@ -106,10 +114,25 @@ spec:
               value: "true"
             - name: DATADOG_METRICS_NAMESPACE
               value: "acgc"
-            # oncokb-db-public-rds-admin supplies DB_URL/DB_USERNAME/DB_PASSWORD
-            # (the shared RDS instance's admin credentials); the app parses
-            # DB_URL directly. MYSQL_DATABASE isn't part of that secret since
-            # a JDBC URL identifies a server, not a specific database.
+            # DB_URL comes from the acgc Secret's DB_CONNECTION_STRING key; this
+            # explicit env entry wins over the DB_URL that envFrom would supply
+            # from oncokb-db-public-rds-2-admin. Not optional: a missing key
+            # fails the pod (CreateContainerConfigError) instead of silently
+            # falling back. Expected format:
+            #   jdbc:mysql://<rds endpoint>:3306/acgc?sslMode=VERIFY_IDENTITY
+            # with NO credentials in the URL (they abort startup):
+            # DB_USERNAME/DB_PASSWORD still come from oncokb-db-public-rds-2-admin
+            # (envFrom below, same secret airflow/keycloak use).
+            # This manifest does not set MYSQL_SSL_CA, so TLS (cert + hostname
+            # checks, using the RDS CA bundle baked into the image) depends on
+            # sslMode here: keep it in the Secret. Unsupported URL options abort
+            # startup. The app takes only host, port and options from the URL;
+            # MYSQL_DATABASE selects the database.
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: acgc
+                  key: DB_CONNECTION_STRING
             - name: MYSQL_DATABASE
               value: "acgc"
             # redis-cluster supplies REDIS_PASSWORD (reused, same as
@@ -124,9 +147,18 @@ spec:
               value: "https://acgc.oncokb.org"
             - name: GOOGLE_CLIENT_ID
               value: "635615829896-fndd6v2mk8pi6ha4emjqi0opbvh461he.apps.googleusercontent.com"
+            # Google sign-in only: admits individual external emails outside ALLOWED_EMAIL_DOMAINS.
+            # Addresses stay in the acgc Secret and out of this public repo.
+            # Requires oncokb/agentic-cancer-gene-classification#197 (v0.4.11+); older images ignore it.
+            - name: ADDITIONAL_ALLOWED_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: acgc
+                  key: ALLOWED_EMAIL
+                  optional: true
           envFrom:
             - secretRef:
-                name: oncokb-db-public-rds-admin
+                name: oncokb-db-public-rds-2-admin
             - secretRef:
                 name: redis-cluster
             - secretRef:

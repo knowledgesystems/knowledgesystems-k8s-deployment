@@ -31,16 +31,16 @@ spec:
             - secretRef:
                 name: oncokb-core-data-legacy
             - secretRef:
-                name: oncokb-db-msk-prod-rds
+                name: oncokb-db-msk-prod-rds-tls
             - secretRef:
                 name: oncokb-redis-cluster
-          image: oncokb/oncokb:1.4.10
+          image: oncokb/oncokb:1.4.10-tls.1
           command: ["java"]
           args:
             [
               "-Dapp.name=$(APP_NAME)",
               "-Djdbc.driverClassName=com.mysql.jdbc.Driver",
-              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_legacy?useUnicode=yes&characterEncoding=UTF-8&useSSL=false",
+              "-Djdbc.url=jdbc:mysql://$(DB_HOST):$(DB_PORT)/oncokb_core_legacy?useUnicode=yes&characterEncoding=UTF-8&useSSL=true&requireSSL=true&verifyServerCertificate=false",
               "-Djdbc.username=$(DB_USERNAME)",
               "-Djdbc.password=$(DB_PASSWORD)",
               "-Doncokb_transcript.token=$(ONCOKB_TRANSCRIPT_TOKEN)",

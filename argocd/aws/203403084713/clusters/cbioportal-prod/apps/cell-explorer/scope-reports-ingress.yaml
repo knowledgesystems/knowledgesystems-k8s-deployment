@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: scope-reports-ingress
+  namespace: cell-explorer
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    kubernetes.io/ingress.class: traefik
+    kubernetes.io/tls-acme: "true"
+  labels:
+    app.kubernetes.io/instance: cell-explorer
+spec:
+  rules:
+    - host: scope-reports.cbioportal.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: scope-reports
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - scope-reports.cbioportal.org
+      secretName: scope-reports-cbioportal-cert
