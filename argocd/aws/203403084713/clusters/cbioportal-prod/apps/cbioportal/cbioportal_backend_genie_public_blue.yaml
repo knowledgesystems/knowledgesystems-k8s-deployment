@@ -93,11 +93,13 @@ spec:
             - --app.name=genie-public-portal
             # connecting over dbcp
             - --dbconnector=dbcp
-            - --authenticate=saml
-            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.assertingparty.metadata-uri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/saml/descriptor
-            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.entity-id=cbioportal-genie-public-v6
-            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.signing.credentials[0].certificate-location=file:/cbioportal/local.crt
-            - --spring.security.saml2.relyingparty.registration.cbio-saml-idp.signing.credentials[0].private-key-location=file:/cbioportal/local.key
+            - --authenticate=oauth2
+            - --spring.security.oauth2.client.provider.keycloak.issuer-uri=https://KEYCLOAK-HOST-TBD/realms/genie-public
+            - --spring.security.oauth2.client.provider.keycloak.user-name-attribute=email
+            - --spring.security.oauth2.client.registration.keycloak.client-id=cbioportal-genie-public-v6
+            - --spring.security.oauth2.client.registration.keycloak.client-secret=$(OAUTH2_CLIENT_SECRET)
+            - --spring.security.oauth2.client.registration.keycloak.scope=openid,email,roles
+            - --spring.security.oauth2.client.jwt-roles-path=realm_access::roles
             - --security.cors.allowed-origins=*
             - --tomcat.catalina.scope=runtime
             - --authorization=false
