@@ -40,6 +40,68 @@ spec:
       # resulting ~/.aws/credentials (profile "490004633549") into that
       # Secret, and restarts this deployment so the new session is
       # actually picked up (matches cell-explorer's identical setup).
+      initContainers:
+        - name: sample-reference
+          image: oncokb/agentic-cancer-gene-classification:latest
+          imagePullPolicy: Always
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          command:
+            - python
+            - -u
+            - -c
+            - |
+              import hashlib
+              import signal
+              import time
+              from pathlib import Path
+              from urllib.request import urlopen
+
+              base = ("https://github.com/oncokb/agentic-cancer-gene-classification/"
+                      "releases/download/expression-stats-sample-reference-v1-5ad19da8c2f4")
+              checksums = {
+                  "genome_stats.npz": "c74c87c5186c5e3ac4644d85963c912364e5c17448d634a02fc0fceff6ff21b2",
+                  "manifest.json": "01b04be60ff1791976e6f6a2358a05511f3d2935167d3ad890c52d6bb5f4d231",
+                  "panel.npz": "c7efbdb2b10147c8d2974cdcddd7e29e6eca19cc86d70d416b89c1d2d2b667c6",
+                  "projection.npz": "c38880b6e7d254e77e1f0f72a969b242165d96be40e54cfd4eaa7b95fbd13524",
+              }
+              directory = Path("/sample-reference")
+
+              def timed_out(*_):
+                  raise TimeoutError("download exceeded 30 seconds")
+
+              signal.signal(signal.SIGALRM, timed_out)
+              try:
+                  for name, expected in checksums.items():
+                      for attempt in range(3):
+                          digest = hashlib.sha256()
+                          try:
+                              signal.alarm(30)
+                              with urlopen(f"{base}/{name}", timeout=10) as response:
+                                  with (directory / name).open("wb") as output:
+                                      while chunk := response.read(65536):
+                                          digest.update(chunk)
+                                          output.write(chunk)
+                              if digest.hexdigest() != expected:
+                                  raise ValueError(f"SHA-256 mismatch for {name}")
+                              break
+                          except Exception:
+                              if attempt == 2:
+                                  raise
+                          finally:
+                              signal.alarm(0)
+                          time.sleep(2 ** attempt)
+              except Exception as error:
+                  for name in checksums:
+                      (directory / name).unlink(missing_ok=True)
+                  print(f"RNA sample reference unavailable; uploads can start without analysis: {error}")
+              else:
+                  print("RNA sample reference downloaded and verified")
+          volumeMounts:
+            - name: sample-reference
+              mountPath: /sample-reference
       containers:
         - name: agentic-cancer-gene-classification
           # Tracks :latest on purpose. Docker Hub's :latest moves only when an app
@@ -99,6 +161,12 @@ spec:
             # (tags expression-stats-*); all other EXPRESSION_CONTEXT_* settings default.
             - name: EXPRESSION_CONTEXT_ENABLED
               value: "true"
+            - name: EXPRESSION_CONTEXT_SAMPLES_ENABLED
+              value: "true"
+            - name: EXPRESSION_SAMPLES_DIR
+              value: /sample-uploads
+            - name: EXPRESSION_CONTEXT_SAMPLES_REFERENCE_DIR
+              value: /sample-reference
             # Repo curator feedback issues get filed against.
             # ONCOKBDEV_PRIVATE_ACCESS_TOKEN (the filing bot's PAT) is not app
             # config, so it comes from the shared oncokb-github Secret
@@ -197,14 +265,25 @@ spec:
             - name: aws-creds
               mountPath: /home/appuser/.aws
               readOnly: true
+            - name: sample-uploads
+              mountPath: /sample-uploads
+            - name: sample-reference
+              mountPath: /sample-reference
+              readOnly: true
       volumes:
+        - name: sample-uploads
+          persistentVolumeClaim:
+            claimName: acgc-rna-samples
+        - name: sample-reference
+          emptyDir: {}
         - name: aws-creds
           secret:
             secretName: acgc-aws-creds
       dnsPolicy: ClusterFirst
       restartPolicy: Always
       schedulerName: default-scheduler
-      securityContext: {}
+      securityContext:
+        fsGroup: 1000
       terminationGracePeriodSeconds: 30
       # Matches the agcg node group's taint (see eks/main.tf) — that group
       # is already live under this name, unlike the acgc secrets above.
@@ -231,3 +310,34 @@ spec:
       port: 8000
       targetPort: http
       protocol: TCP
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: acgc-rna-samples-efs
+provisioner: efs.csi.aws.com
+reclaimPolicy: Retain
+mountOptions:
+  - tls
+parameters:
+  provisioningMode: efs-ap
+  # Replace before merge with an encrypted EFS file system reachable from agcg nodes.
+  fileSystemId: REPLACE_WITH_ENCRYPTED_EFS_ID
+  directoryPerms: "700"
+  uid: "1000"
+  gid: "1000"
+  basePath: /acgc-rna-samples
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: acgc-rna-samples
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: acgc-rna-samples-efs
+  resources:
+    requests:
+      storage: 10Gi
