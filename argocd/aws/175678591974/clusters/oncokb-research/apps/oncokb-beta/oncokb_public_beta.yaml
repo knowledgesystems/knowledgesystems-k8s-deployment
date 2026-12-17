@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: oncokb-public-beta
-          image: mskcc/oncokb-public:6.35.0-beta.0
+          image: mskcc/oncokb-public:6.36.6-mcp-beta.0
           imagePullPolicy: Always
           env:
             - name: SPRING_PROFILES_ACTIVE
@@ -41,6 +41,11 @@ spec:
               value: "http://oncokb-core-beta:8888"
             - name: APPLICATION_APIPROXYURL
               value: "http://oncokb-core-beta:8888"
+            - name: APPLICATION_MCPGATEWAYSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oncokb-mcp
+                  key: MCP_GATEWAY_SECRET
             - name: APPLICATION_REDIS_ENABLED
               value: "false"
             - name: APPLICATION_REDIS_TYPE
