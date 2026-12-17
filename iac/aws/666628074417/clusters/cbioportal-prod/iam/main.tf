@@ -11,6 +11,7 @@ locals {
   hgnc_studies_bucket = "cdsi-curation-hgnc"
   testing_studies_bucket = "cdsi-testing"
   msk_static_files_bucket = "msk-static-files"
+  airflow_backups_bucket = "cbioportal-airflow-backups-666628074417"
 }
 
 data "aws_caller_identity" "current" {}
@@ -251,4 +252,85 @@ resource "aws_iam_role" "userServiceRoleMskStaticFilesReader" {
 resource "aws_iam_role_policy_attachment" "userServicePolicyAttachmentMskStaticFilesReader" {
   policy_arn = aws_iam_policy.userServicePolicyMskStaticFilesReader.arn
   role       = aws_iam_role.userServiceRoleMskStaticFilesReader.name
+}
+
+# ── Airflow backups ───────────────────────────────────────────────────
+# Read/write, but no delete, on the airflow backups bucket (shared/s3), so a
+# bad job can't remove backups; the bucket's lifecycle rules expire them.
+# Used by the airflow-db-backup CronJob (DB dumps), the Airflow workers
+# (remote task logs) and the webserver (reading task logs).
+resource "aws_iam_policy" "userServicePolicyAirflowBackups" {
+  name        = "userServicePolicyAirflowBackups"
+  path        = "/"
+  description = "Policy to allow prod Airflow to write and read its metadata DB dumps and task logs"
+
+  policy = jsonencode(
+    {
+      "Version" : "2012-10-17",
+      "Statement" : [
+        {
+          "Sid" : "AirflowBackupsList",
+          "Effect" : "Allow",
+          "Action" : [
+            "s3:ListBucket"
+          ],
+          "Resource" : [
+            "arn:aws:s3:::${local.airflow_backups_bucket}"
+          ]
+        },
+        {
+          "Sid" : "AirflowBackupsReadWrite",
+          "Effect" : "Allow",
+          "Action" : [
+            "s3:GetObject",
+            "s3:PutObject"
+          ],
+          "Resource" : [
+            "arn:aws:s3:::${local.airflow_backups_bucket}/*"
+          ]
+        }
+      ]
+    }
+  )
+}
+
+resource "aws_iam_role" "userServiceRoleAirflowBackups" {
+  name = "userServiceRoleAirflowBackups"
+
+  assume_role_policy = jsonencode(
+    {
+      Version = "2012-10-17",
+      Statement = [
+        {
+          Effect = "Allow"
+          Action = "sts:AssumeRoleWithWebIdentity",
+          Principal = {
+            Federated = "arn:aws:iam::${local.account_id}:oidc-provider/${var.cluster_oidc_provider_arn}"
+          },
+          Condition = {
+            StringEquals = {
+              "${var.cluster_oidc_provider_arn}:aud" = "sts.amazonaws.com",
+              "${var.cluster_oidc_provider_arn}:sub" = [
+                "system:serviceaccount:airflow:airflow-backup",
+                "system:serviceaccount:airflow:airflow-webserver"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  )
+
+  permissions_boundary = "arn:aws:iam::${local.account_id}:policy/${local.permissions_boundary_policy}"
+}
+
+resource "aws_iam_role_policy_attachment" "userServicePolicyAttachmentAirflowBackups" {
+  policy_arn = aws_iam_policy.userServicePolicyAirflowBackups.arn
+  role       = aws_iam_role.userServiceRoleAirflowBackups.name
+}
+
+# Workers already assume the Databricks mountpoint role; they also upload task logs.
+resource "aws_iam_role_policy_attachment" "userServicePolicyAttachmentAirflowBackupsWorkers" {
+  policy_arn = aws_iam_policy.userServicePolicyAirflowBackups.arn
+  role       = aws_iam_role.userServiceRoleDatabricksS3Mountpoint.name
 }

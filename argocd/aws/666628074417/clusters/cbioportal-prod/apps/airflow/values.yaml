@@ -13,12 +13,12 @@ postgresql:
 registry:
   secretName: "dockerhub-creds"
 
-# IAM role for S3 Mountpoint CSI driver — allows DAG pods to mount the cross-account Databricks S3 bucket
-serviceAccount:
-  annotations:
-    eks.amazonaws.com/role-arn: "arn:aws:iam::666628074417:role/userServiceRoleDatabricksS3Mountpoint"
-
 config:
+  # Task logs go to S3 as well as EFS, so they survive the Airflow 3 move. See README.md.
+  logging:
+    remote_logging: "True"
+    remote_base_log_folder: s3://cbioportal-airflow-backups-666628074417/logs
+    remote_log_conn_id: aws_default
   api:
     access_control_allow_headers: origin, content-type, accept
     access_control_allow_methods: POST, GET, OPTIONS, DELETE
@@ -189,12 +189,21 @@ secret:
     secretName: airflow-databricks-conn
 
 webserver:
+  # Reads task logs from the backups bucket
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::666628074417:role/userServiceRoleAirflowBackups"
   startupProbe:
     timeoutSeconds: 360
 
 webserverSecretKeySecretName: airflow-webserver-secret-key
 
 workers:
+  # Mounts the cross-account Databricks S3 bucket and uploads task logs.
+  # Chart 1.15.0 has no top-level serviceAccount, so the role is set here.
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::666628074417:role/userServiceRoleDatabricksS3Mountpoint"
   extraVolumeMounts:
     - mountPath: /opt/airflow/git_repos
       name: pv

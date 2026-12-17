@@ -1,0 +1,63 @@
+# Nightly pg_dump of the Airflow metadata DB to S3. Runs outside Airflow so it
+# works whether Airflow is healthy, and on both Airflow 2 and 3. See README.md.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: airflow-backup
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::666628074417:role/userServiceRoleAirflowBackups"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: airflow-db-backup
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          serviceAccountName: airflow-backup
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: dockerhub-creds
+          nodeSelector:
+            workload: airflow
+          tolerations:
+            - key: workload
+              operator: Equal
+              value: airflow
+              effect: NoSchedule
+          volumes:
+            - name: dump
+              emptyDir: {}
+          initContainers:
+            # Must match the server's major version (bitnami postgresql 16, chart 1.15.0)
+            - name: pg-dump
+              image: postgres:16
+              command: ["sh", "-c", 'pg_dump --format=custom --file=/dump/airflow_metadata.dump "$DB_CONN"']
+              env:
+                - name: DB_CONN
+                  valueFrom:
+                    secretKeyRef:
+                      name: airflow-metadata
+                      key: connection
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.17.0
+              command:
+                - sh
+                - -c
+                - aws s3 cp /dump/airflow_metadata.dump "s3://cbioportal-airflow-backups-666628074417/db/airflow_metadata_$(date -u +%Y%m%dT%H%M%SZ).dump"
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump

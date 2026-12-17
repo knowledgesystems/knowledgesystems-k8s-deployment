@@ -30,3 +30,58 @@ resource "aws_s3_bucket_versioning" "msk_static_files" {
     status = "Enabled"
   }
 }
+
+# Airflow metadata DB dumps (db/) and task logs (logs/) for prod Airflow.
+# Written by the airflow-db-backup CronJob and Airflow remote logging, through
+# the roles in clusters/cbioportal-prod/iam. Those roles can't delete objects;
+# the lifecycle rules below are the only expiry.
+resource "aws_s3_bucket" "airflow_backups" {
+  bucket = "cbioportal-airflow-backups-666628074417"
+}
+
+resource "aws_s3_bucket_public_access_block" "airflow_backups" {
+  bucket                  = aws_s3_bucket.airflow_backups.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_versioning" "airflow_backups" {
+  bucket = aws_s3_bucket.airflow_backups.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "airflow_backups" {
+  bucket = aws_s3_bucket.airflow_backups.id
+
+  rule {
+    id     = "db-dumps"
+    status = "Enabled"
+    filter {
+      prefix = "db/"
+    }
+    expiration {
+      days = 90
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+
+  rule {
+    id     = "task-logs"
+    status = "Enabled"
+    filter {
+      prefix = "logs/"
+    }
+    expiration {
+      days = 365
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+}
