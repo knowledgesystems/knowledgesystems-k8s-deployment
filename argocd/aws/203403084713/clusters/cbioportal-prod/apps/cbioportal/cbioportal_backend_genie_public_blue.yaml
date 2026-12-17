@@ -99,7 +99,7 @@ spec:
             - --spring.security.oauth2.client.registration.keycloak.client-id=cbioportal-genie-public-v6
             - --spring.security.oauth2.client.registration.keycloak.client-secret=$(OAUTH2_CLIENT_SECRET)
             - --spring.security.oauth2.client.registration.keycloak.scope=openid,email,roles
-            - --spring.security.oauth2.client.jwt-roles-path=realm_access::roles
+            - --spring.security.oauth2.client.jwt-roles-path=resource_access::cbioportal-genie-public-v6::roles
             - --security.cors.allowed-origins=*
             - --tomcat.catalina.scope=runtime
             - --authorization=false
@@ -151,7 +151,7 @@ spec:
             - --dat.oauth2.issuer=https://KEYCLOAK-HOST-TBD/realms/genie-public
             - --dat.oauth2.userAuthorizationUri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/auth
             - --dat.oauth2.redirectUri=https://genie.cbioportal.org/api/data-access-token/oauth2
-            - --dat.oauth2.jwtRolesPath=realm_access::roles
+            - --dat.oauth2.jwtRolesPath=resource_access::cbioportal-genie-public-v6::roles
             # cache settings (currently redis)
             # redis session store settings (different from redis persistence cache)
             - --spring.session.store-type=redis
