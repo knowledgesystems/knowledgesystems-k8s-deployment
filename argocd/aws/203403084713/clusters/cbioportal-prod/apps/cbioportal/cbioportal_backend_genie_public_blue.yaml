@@ -94,12 +94,15 @@ spec:
             # connecting over dbcp
             - --dbconnector=dbcp
             - --authenticate=oauth2
-            - --spring.security.oauth2.client.provider.keycloak.issuer-uri=https://KEYCLOAK-HOST-TBD/realms/genie-public
-            - --spring.security.oauth2.client.provider.keycloak.user-name-attribute=email
-            - --spring.security.oauth2.client.registration.keycloak.client-id=cbioportal-genie-public-v6
-            - --spring.security.oauth2.client.registration.keycloak.client-secret=$(OAUTH2_CLIENT_SECRET)
-            - --spring.security.oauth2.client.registration.keycloak.scope=openid,email,roles
-            - --spring.security.oauth2.client.jwt-roles-path=realm_access::roles
+            - --spring.security.oauth2.client.provider.cbio-idp.issuer-uri=https://auth.genie.aacr.org/realms/public
+            - --spring.security.oauth2.client.provider.cbio-idp.user-name-attribute=email
+            - --spring.security.oauth2.client.registration.cbio-idp.client-id=cbioportal
+            - --spring.security.oauth2.client.registration.cbio-idp.client-secret=$(OAUTH2_CLIENT_SECRET)
+            - --spring.security.oauth2.client.registration.cbio-idp.authorization-grant-type=authorization_code
+            - --spring.security.oauth2.client.registration.cbio-idp.client-authentication-method=client_secret_post
+            - --spring.security.oauth2.client.registration.cbio-idp.scope=openid,email,roles
+            - --spring.security.oauth2.client.registration.cbio-idp.redirect-uri=https://genie.cbioportal.org/login/oauth2/code/cbio-idp
+            - --spring.security.oauth2.client.jwt-roles-path=resource_access::cbioportal::roles
             - --security.cors.allowed-origins=*
             - --tomcat.catalina.scope=runtime
             - --authorization=false
@@ -144,14 +147,14 @@ spec:
             - --show.genomenexus.annotation_sources=mutation_assessor
             - --dat.unauth_users=anonymousUser
             - --dat.method=oauth2
-            - --dat.oauth2.clientId=cbioportal-genie-public-api-v6
-            - --dat.oauth2.clientSecret=$(DAT_OAUTH2_CLIENT_SECRET)
-            - --dat.oauth2.accessTokenUri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/token
-            - --dat.oauth2.jwkUrl=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/certs
-            - --dat.oauth2.issuer=https://KEYCLOAK-HOST-TBD/realms/genie-public
-            - --dat.oauth2.userAuthorizationUri=https://KEYCLOAK-HOST-TBD/realms/genie-public/protocol/openid-connect/auth
+            - --dat.oauth2.clientId=cbioportal
+            - --dat.oauth2.clientSecret=$(OAUTH2_CLIENT_SECRET)
+            - --dat.oauth2.accessTokenUri=https://auth.genie.aacr.org/realms/public/protocol/openid-connect/token
+            - --dat.oauth2.jwkUrl=https://auth.genie.aacr.org/realms/public/protocol/openid-connect/certs
+            - --dat.oauth2.issuer=https://auth.genie.aacr.org/realms/public
+            - --dat.oauth2.userAuthorizationUri=https://auth.genie.aacr.org/realms/public/protocol/openid-connect/auth
             - --dat.oauth2.redirectUri=https://genie.cbioportal.org/api/data-access-token/oauth2
-            - --dat.oauth2.jwtRolesPath=realm_access::roles
+            - --dat.oauth2.jwtRolesPath=resource_access::cbioportal::roles
             # cache settings (currently redis)
             # redis session store settings (different from redis persistence cache)
             - --spring.session.store-type=redis
